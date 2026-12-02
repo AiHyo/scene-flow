@@ -24,7 +24,7 @@ HOSTILE_REFS = [
     "file:///etc/passwd",
     "data:image/png;base64,AAAA",
     "/images/layout-reference/../../etc/passwd",
-    "/images/assets/default-avatar.png",  # a real static file, but not a registered sample
+    "/images/assets/default-avatar.webp",  # a real static file, but not a registered sample
 ]
 
 

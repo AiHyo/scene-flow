@@ -6,6 +6,7 @@ import {
   useRef,
 } from 'react';
 import { ChevronsLeftRight } from 'lucide-react';
+import { sampleImg } from '@/data/venueSamples';
 import { cn } from '@/lib/utils';
 
 export interface CompareCanvasHandle {
@@ -29,6 +30,8 @@ interface CompareCanvasProps {
   onUserInteract?: () => void;
   /** 图片加载完成回调（before 与 after 均已加载） */
   onImagesLoaded?: () => void;
+  /** 画布显示宽度提示（img sizes），样例场地据此在 800w / 1672w webp 间选择；默认铺满视口 */
+  sizes?: string;
 }
 
 /** 前后对比画布：底层 after 铺满，上层 before 用 clip-path 裁切，拖动只改裁切比例 */
@@ -45,9 +48,12 @@ const CompareCanvas = forwardRef<CompareCanvasHandle, CompareCanvasProps>(
       onPosChange,
       onUserInteract,
       onImagesLoaded,
+      sizes,
     },
     ref
   ) => {
+    const afterImg = sampleImg(afterUrl, sizes);
+    const beforeImg = sampleImg(beforeUrl, sizes);
     const isControlled = typeof propPos === 'number';
     const initialPos = isControlled ? propPos : initial;
     const posRef = useRef(initialPos);
@@ -163,7 +169,7 @@ const CompareCanvas = forwardRef<CompareCanvasHandle, CompareCanvasProps>(
       >
         {/* 底层：布置后 */}
         <img
-          src={afterUrl}
+          {...afterImg}
           alt={labels[1]}
           className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
@@ -189,7 +195,7 @@ const CompareCanvas = forwardRef<CompareCanvasHandle, CompareCanvasProps>(
           style={{ clipPath: `inset(0 ${100 - posRef.current}% 0 0)` }}
         >
           <img
-            src={beforeUrl}
+            {...beforeImg}
             alt={labels[0]}
             className="absolute inset-0 h-full w-full object-cover"
             draggable={false}

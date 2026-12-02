@@ -28,7 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import CollapsibleSection from '@/components/workbench/CollapsibleSection';
 import { PARTNER_CATALOG } from '@/data/partnerCatalog';
 import { MATERIAL_RESOURCES } from '@/data/resources';
-import { VENUE_SAMPLES, type VenueSample } from '@/data/venueSamples';
+import { sampleImg, VENUE_SAMPLES, type VenueSample } from '@/data/venueSamples';
 import { usePendingImage } from '@/hooks/usePendingImage';
 import { apiRequest } from '@/lib/apiClient';
 import { cn } from '@/lib/utils';
@@ -597,7 +597,7 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
           {scene.beforeUrl ? (
             <div className="flex items-center gap-3 rounded-xl border bg-muted/20 p-2.5">
               <div className="overflow-hidden rounded-lg border max-w-36 shrink-0">
-                <img src={scene.beforeUrl} alt="当前场地" className="aspect-[3/2] w-full object-cover" />
+                <img {...sampleImg(scene.beforeUrl, '144px')} alt="当前场地" className="aspect-[3/2] w-full object-cover" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium text-foreground truncate">当前生效场地照片</p>
@@ -681,7 +681,7 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
                     aria-label={`选用 ${s.name} 的场地图`}
                   >
                     <img
-                      src={s.before}
+                      {...sampleImg(s.before, '160px')}
                       alt={`${s.name}照片`}
                       loading="lazy"
                       className="aspect-[3/2] w-full object-cover"
@@ -1217,7 +1217,7 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
                 <div className="flex items-center gap-3 rounded-xl border bg-muted/20 p-2.5">
                   <div className="overflow-hidden rounded-lg border max-w-28 shrink-0">
                     <img
-                      src={venue.img?.url || scene.beforeUrl}
+                      {...sampleImg(venue.img?.url || scene.beforeUrl || '', '112px')}
                       alt="场地预览"
                       className="aspect-[3/2] w-full object-cover"
                     />

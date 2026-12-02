@@ -15,7 +15,7 @@ import CompareCanvas from '@/components/scene/CompareCanvas';
 import { PendingImageBar } from '@/components/shared/PendingImageBar';
 import { usePendingImage } from '@/hooks/usePendingImage';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
-import { VENUE_SAMPLES } from '@/data/venueSamples';
+import { SAMPLE_CARD_SIZES, VENUE_SAMPLES } from '@/data/venueSamples';
 import { compressImage, createProject, understandImage, uploadImage } from '@/services/api';
 import { useAuth } from '@/contexts/AuthContext';
 import type {ChatMessage, ProjectData} from '@/types/types';
@@ -359,6 +359,7 @@ export default function SceneStart() {
               <CompareCanvas
                 beforeUrl={s.before}
                 afterUrl={s.after}
+                sizes={SAMPLE_CARD_SIZES}
                 className="aspect-[3/2] w-full rounded-xl border"
                 labels={['原场地', '布置效果']}
               />

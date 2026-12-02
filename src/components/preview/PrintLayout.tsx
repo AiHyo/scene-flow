@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { sampleImg } from '@/data/venueSamples';
 import { knownTotal, subtotalLabel, unitPriceLabel, unpricedItems } from '@/services/budgetMath';
 import { REQ_VAL_FIELDS, isUnknownReqValue, type PendingItem } from '@/services/deliverables';
 import type { ProjectData, RequirementValue } from '@/types/types';
@@ -164,7 +165,8 @@ export default function PrintLayout({
           {d.scene?.beforeUrl ? (
             <>
               <p>场地原图：</p>
-              <img src={d.scene.beforeUrl} alt="场地原图" />
+              {/* 打印取原尺寸 webp（与 PNG 同分辨率），样例场地不再加载数 MB 的 PNG */}
+              <img src={sampleImg(d.scene.beforeUrl).src} alt="场地原图" />
               {d.scene.afterUrl ? (
                 <>
                   <p>

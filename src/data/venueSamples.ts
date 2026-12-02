@@ -56,3 +56,25 @@ export const VENUE_SAMPLES = [
 ] as const;
 
 export type VenueSample = (typeof VENUE_SAMPLES)[number];
+
+/**
+ * 样例 PNG 只作「身份」与原图下载：路径是与后端的契约（SAMPLE_VENUES 键、对象存储种子），
+ * 也用于「下载原图」与上传前的原图读取。页面展示一律用 scripts/optimize-images.mjs 生成的 webp。
+ */
+const SAMPLE_PNGS = new Set<string>(VENUE_SAMPLES.flatMap((s) => [s.before, s.after]));
+
+/** 场景布置页三栏卡片的 sizes（max-w-6xl 容器三栏 ≈ 370px）；大图弹窗等铺满处用默认值 */
+export const SAMPLE_CARD_SIZES = '(min-width: 1200px) 370px, (min-width: 768px) 31vw, 100vw';
+
+export interface DisplayImg {
+  src: string;
+  srcSet?: string;
+  sizes?: string;
+}
+
+/** 展示用 img 属性：样例 PNG → webp（800w / 1672w）；其他 URL（上传图、生成图）原样返回 */
+export function sampleImg(url: string, sizes = '100vw'): DisplayImg {
+  if (!SAMPLE_PNGS.has(url)) return { src: url };
+  const base = url.slice(0, -'.png'.length);
+  return { src: `${base}-1672.webp`, srcSet: `${base}-800.webp 800w, ${base}-1672.webp 1672w`, sizes };
+}

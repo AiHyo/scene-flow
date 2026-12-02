@@ -2,7 +2,7 @@
  * 素材库「SceneFlow_AI_项目素材」统一映射（29 张，2026-10 上传）
  * - 三组前后图同尺寸（1672×941）同裁切：拖动竖线仅改变裁切可见范围，不移动/缩放任一图
  * - before=布置前 / after=布置后，严禁倒置或混配；after 均基于同一场地，不另造场地
- * - ai-cat / user-cat 为透明 PNG（橙白猫·紫围巾 = AI 伙伴；灰白猫·浅绿项圈 = 默认用户头像）
+ * - aiCat（透明 webp）/ userCat（默认头像 webp）均为 256px，由 scripts/optimize-images.mjs 生成
  * - 场景图已转 webp（等比、原分辨率）；封面缩略图请加 loading="lazy"
  */
 export const ASSETS = {
@@ -52,11 +52,11 @@ export const ASSETS = {
   },
   /** AI 伙伴：3D 长毛蓝白小猫·磨砂护目镜·鸢尾蓝紫星芒围巾（全身透明 PNG = 悬浮助手，面部特写 = 聊天头像 1:1 对应） */
   aiCat: {
-    full: '/images/assets/sceneflow-ai-cat.png',
-    face: '/images/assets/sceneflow-ai-cat-face.png',
+    full: '/images/assets/sceneflow-ai-cat.webp',
+    face: '/images/assets/sceneflow-ai-cat-face.webp',
   },
   /** 默认用户头像：灰白小猫·浅绿项圈（注册无需上传，个人资料可换） */
-  userCat: '/images/assets/default-avatar.png',
+  userCat: '/images/assets/default-avatar.webp',
   /** 活动广场侧栏品牌插画：探头小猫（AI 生成演示配图，仅作氛围装饰） */
   plazaCat: '/images/assets/plaza-cat.webp',
 } as const;

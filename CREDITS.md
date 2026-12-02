@@ -12,7 +12,7 @@ The following images come from [Pexels](https://www.pexels.com) and are used und
 
 ## Project images
 
-All other images under `public/images/` are demo assets supplied with the project (venue before/after sets, case covers, inspiration and material photos, plaza demo content, and the SceneFlow cat mascot). They are included for demonstration only.
+All other images under `public/images/` are demo assets supplied with the project (venue before/after sets, case covers, inspiration and material photos, and the SceneFlow cat mascot). They are included for demonstration only. The `*.webp` files next to the venue PNGs and the mascot/avatar webp files are generated from those sources by `scripts/optimize-images.mjs`.
 
 ## Fonts
 
