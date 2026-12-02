@@ -1,32 +1,38 @@
-# 前端性能与 UI 细节打磨
+# 前端结构与 UI 细节打磨
 
-> 状态：需求草稿。开始前需补 design.md / implement.md 并经用户确认。
->
-> 2026-12-01：性能部分 P1~P3（路由懒加载、字体、图片）已拆到 `12-01-frontend-perf`。本任务在它完成后进行，只负责 P4 组件拆分和 U1~U4 UI 细节；下方 P1~P3 及对应验收标准以 `12-01-frontend-perf` 为准。
->
-> `12-01-frontend-perf` 完成后的现状（`pnpm size`）：首屏 JS gzip 180 kB、CSS 59 kB；`/scene` 图片 0.49 MB。`Workbench.tsx` 1923 行、`AiAssistant.tsx` 1709 行，仍待本任务拆分。拆分后 Workbench chunk（gzip 约 91 kB）的体积也可作为参考指标。
+> 原「前端性能与 UI 细节打磨」。性能部分（原 P1~P3）已由 `12-01-frontend-perf` 完成并归档；本任务负责 P4 组件拆分和 U1~U4 UI 细节。
+> 2026-12-01 用户授权「做完之后允许下一步」：本任务按 design / implement 直接实施，只有 U4（导航合并）这类产品决策需要用户确认。
 
 ## Goal
 
-让首屏加载与交互体验配得上视觉完成度，并修正截图审查中发现的 UI 细节问题。
+把两个巨型组件拆到可读、可讲解的规模，行为不变；修正截图审查中发现的 UI 细节。
+
+## Baseline（2026-12-01，`main` = `90ba025`）
+
+- `src/pages/Workbench.tsx` 1923 行：28 useState / 15 useEffect / 31 useCallback / 17 useRef。
+- `src/components/workbench/AiAssistant.tsx` 1709 行：14 useState / 5 useEffect / 11 useRef，文件内含 `DraftCardView` / `AdjustCardView` 两个子组件。
+- 首页截图（1440×900）：悬浮小猫游走到右侧时遮挡分幕进度点；副标题末尾「整。」单独成行。
+- 首页桌面端由 GSAP Observer 接管滚轮，共 5 拍，没有显式的「跳过」入口（键盘 End 可以跳到末拍，但用户不知道）。移动端和 `prefers-reduced-motion` 已降级为自然堆叠。
+- 安全网：`pnpm e2e:demo`（13 项，覆盖工作台对话、方向、方案、主题、文案、调整卡、样例生图），`pnpm e2e:conflict`（多窗口版本冲突两种选择），`pnpm e2e:routes`。
 
 ## Requirements
 
-### 性能
-- P1 路由级懒加载（`src/routes.tsx` 当前全部静态导入），首屏 JS 显著下降。
-- P2 字体瘦身：`src/main.tsx:5-10` 引入 6 个 fontsource 字重（产出 1176 个字体文件、825 KB CSS）→ 正文改系统字体栈，标题仅保留 1~2 个字重或按需子集。
-- P3 图片瘦身：`public/images/layout-reference/*.png`（每张 2~3.7 MB）与 `default-avatar.png`（957 KB）转 webp/avif，必要处加 `srcset`。
-- P4 拆分巨型组件：`src/pages/Workbench.tsx`（1826 行，26 个 useState / 14 个 useEffect）、`src/components/workbench/AiAssistant.tsx`（1709 行）按职责拆分，服务端状态引入请求缓存层（方案在 design 中定）。
+### P4 组件拆分（行为不变）
+- `Workbench.tsx` 按职责拆为 hooks、纯函数模块和子组件：持久化与版本冲突、对话记录、调整卡写入、面板宽度、页面布局。
+- `AiAssistant.tsx` 拆出对话主流程 hook、意图识别等纯函数、消息卡片子组件。
+- 不改变任何对外行为：保存节奏（800ms 防抖 + 关键变更立即落库 + 串行队列）、乐观锁冲突交互、任务锁、对话协议解析结果。
+- 请求缓存层：不引入（理由见 design）。
 
 ### UI/UX
-- U1 首页 GSAP Observer 全屏分幕：提供「跳过动画 / 直接浏览」入口，验证触控板、键盘、移动端与 `prefers-reduced-motion` 降级路径。
-- U2 悬浮小猫：在已有吉祥物插画的页面隐藏，避免遮挡首页进度点与卡片。
-- U3 文案排版：标题/副标题使用 `text-wrap: balance/pretty`，消除「整。」类孤字换行；检查首页标题第二行缩进。
-- U4 导航收敛：评估合并「找灵感 / 案例探索」，统一「AI 共策」用语（具体方案需用户确认）。
+- U1 首页桌面端提供「跳过动画」入口，一次操作直达末拍（CTA 与页脚）；触控板、键盘、移动端与减少动效的路径都可用。
+- U2 悬浮小猫：在已有吉祥物插画的页面（活动广场侧栏）隐藏；在首页不遮挡右侧进度点。
+- U3 标题使用 `text-wrap: balance`，正文段落使用 `text-wrap: pretty`，消除孤字换行。首页标题第二行的缩进是刻意的错位排版（`md:motion-safe:pl-[2.2vw]`），保留。
+- U4 导航收敛：合并「找灵感 / 案例探索」与否、「AI 共策」用语统一，**需用户确认**；未确认前不改。
 
 ## Acceptance Criteria
 
-- [ ] 生产构建首屏 JS（gzip）较当前 395 KB 下降 ≥ 40%，CSS（gzip）较 334 KB 下降 ≥ 70%。
-- [ ] `public/images` 总体积较当前 26 MB 下降 ≥ 60%，视觉无明显劣化。
-- [ ] `Workbench.tsx` 与 `AiAssistant.tsx` 单文件均 < 600 行，行为不变（关键流程有组件测试或 Playwright 冒烟测试）。
-- [ ] 桌面与 390px 移动端截图复核：无遮挡、无孤字换行；首页可在 1 次操作内跳过动画。
+- [ ] `Workbench.tsx` 与 `AiAssistant.tsx` 单文件均 < 600 行；拆出的每个文件也 < 600 行。
+- [ ] 行为不变：`pnpm e2e:demo` 13/13、`pnpm e2e:conflict` 通过、`pnpm e2e:routes` 通过；`pnpm lint` 通过。
+- [ ] 首页桌面端 1 次点击即到达末拍；键盘 End、移动端堆叠、减少动效路径不受影响。
+- [ ] 桌面与 390px 移动端截图复核：小猫不遮挡首页进度点、活动广场不出现两只猫；首页副标题无孤字换行。
+- [ ] 首屏体积不回退（`pnpm size` JS gzip ≤ 185 kB、CSS gzip ≤ 62 kB）。
