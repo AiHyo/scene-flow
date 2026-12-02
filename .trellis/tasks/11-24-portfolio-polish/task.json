@@ -22,7 +22,8 @@
     "11-24-repo-hygiene",
     "11-24-backend-hardening",
     "11-24-ai-orchestration",
-    "11-24-frontend-perf-ux"
+    "11-24-frontend-perf-ux",
+    "12-01-frontend-perf"
   ],
   "parent": null,
   "relatedFiles": [],

@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Quality gate and forbidden patterns to verify"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Verify sample PNG contract and backend seed untouched"}
