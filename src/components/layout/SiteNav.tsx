@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronDown,
   Handshake,
@@ -39,6 +39,7 @@ import ProfileDialog from '@/components/auth/ProfileDialog';
 import { UserAvatar } from '@/components/auth/Avatars';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAiCat } from '@/contexts/AiCatContext';
+import { aiCatShownOn } from '@/lib/aiCatRoutes';
 
 const MAIN_NAV = [
   { to: '/', label: '首页', icon: Home },
@@ -58,6 +59,13 @@ export default function SiteNav() {
   const navigate = useNavigate();
   const { isAccount, email, profile, signOut } = useAuth();
   const { visible: aiCatVisible, setVisible: setAiCatVisible } = useAiCat();
+  const { pathname } = useLocation();
+  /* 首页等页面本就不显示小猫：在这些页面打开开关时说明它会在哪里出现，避免「点了没反应」 */
+  const toggleAiCat = () => {
+    const next = !aiCatVisible;
+    setAiCatVisible(next);
+    if (next && !aiCatShownOn(pathname)) toast.info('AI 助手会在找灵感、案例探索、场景布置等页面出现');
+  };
 
   const goLastWorkbenchOrProjects = () => {
     try {
@@ -199,7 +207,7 @@ export default function SiteNav() {
                     <UserRound className="h-4 w-4" />
                     个人中心
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setAiCatVisible(!aiCatVisible)}>
+                  <DropdownMenuItem onSelect={toggleAiCat}>
                     <Sparkles className="h-4 w-4" />
                     {aiCatVisible ? '隐藏 AI 助手' : '显示 AI 助手'}
                   </DropdownMenuItem>
@@ -225,7 +233,7 @@ export default function SiteNav() {
                     <UserRound className="h-4 w-4" />
                     本地资料设置
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setAiCatVisible(!aiCatVisible)}>
+                  <DropdownMenuItem onSelect={toggleAiCat}>
                     <Sparkles className="h-4 w-4" />
                     {aiCatVisible ? '隐藏 AI 助手' : '显示 AI 助手'}
                   </DropdownMenuItem>

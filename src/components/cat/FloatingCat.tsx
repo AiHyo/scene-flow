@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { ASSETS } from '@/data/assets';
 import { useAiCat } from '@/contexts/AiCatContext';
 import { useModalOpen } from '@/hooks/useModalOpen';
+import { aiCatShownOn } from '@/lib/aiCatRoutes';
 
 /**
  * 轻量悬浮小猫 AI 助手（统一形象：白色小猫·紫围巾）
@@ -21,8 +22,6 @@ const MARGIN = 14;
 const NAV_CLEAR = 84; // 顶部导航高度 + 留白
 
 const catSizeOf = () => (typeof window !== 'undefined' && window.innerWidth < 768 ? MOBILE_SIZE : DESKTOP_SIZE);
-const SHOW_ROUTES = ['/', '/inspiration', '/cases', '/scene', '/plaza', '/resources', '/projects'];
-const HIDE_ROUTE_PREFIX = ['/plan', '/workbench', '/preview'];
 
 function random(min: number, max: number) {
   return min + Math.random() * (max - min);
@@ -71,17 +70,14 @@ export default function FloatingCat() {
   const reduceMotion = useRef(false);
   const touchDevice = useRef(false);
 
-  const routeKey = location.pathname;
-  const routeVisible =
-    SHOW_ROUTES.includes(routeKey) || SHOW_ROUTES.some((r) => r !== '/' && routeKey.startsWith(r + '/'));
-  const immersiveHidden = HIDE_ROUTE_PREFIX.some((p) => routeKey.startsWith(p));
+  const routeVisible = aiCatShownOn(location.pathname);
 
   /* 模态弹窗（登录/大图/发布等）打开时隐藏，避免遮挡 */
   const modalOpen = useModalOpen();
   const [visible, setVisible] = useState(false);
 
   /* 最终是否渲染：路由可见 & 无沉浸隐藏 & 未记隐藏 & 模态未开 */
-  const shouldRender = routeVisible && !immersiveHidden && !hiddenPref && !modalOpen;
+  const shouldRender = routeVisible && !hiddenPref && !modalOpen;
 
   /* 能力检测：减少动态 / 触屏 */
   useEffect(() => {

@@ -113,6 +113,16 @@ All colors MUST be HSL.
   ::selection {
     background: hsl(235 76% 63% / 0.16);
   }
+
+  /* 中文排版防孤字：标题各行均衡，段落避免末行只剩一两个字（如「…调整。」折出单独的「整。」）；不支持的浏览器保持原样 */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
 }
 
 /* 展示字体：首页主标题用 Noto Sans SC（OFL 开源 Web 字体）粗字重（700/900，宽阔有力、字形完整），

@@ -529,7 +529,14 @@ export default function ScrollShowcase() {
               </span>
             </span>
           </h1>
-          <p className="sf-sub mt-4 max-w-md text-base leading-relaxed text-muted-foreground md:mt-5 md:text-lg">{showcase.intro.sub}</p>
+          <p className="sf-sub mt-4 max-w-md text-base leading-relaxed text-muted-foreground md:mt-5 md:text-lg">
+            {/* 按句切成 inline-block：放得下就一行，放不下在句号处折行，不会把「调整。」单独甩到下一行 */}
+            {showcase.intro.sub.split(/(?<=。)/).map((sentence) => (
+              <span key={sentence} className="inline-block">
+                {sentence}
+              </span>
+            ))}
+          </p>
           <div className="sf-sub mt-6 flex flex-wrap items-center gap-3">
             <Button asChild size="lg" className="sf-pill-cobalt h-11 rounded-full border-0 px-6 text-[15px] font-semibold hover:opacity-95">
               <Link to="/plan">
@@ -653,7 +660,7 @@ export default function ScrollShowcase() {
           </div>
         </div>
 
-        <div className="sf-hint relative z-10 mt-6 flex justify-center md:motion-safe:absolute md:motion-safe:bottom-6 md:motion-safe:left-1/2 md:motion-safe:mt-0 md:motion-safe:-translate-x-1/2">
+        <div className="sf-hint relative z-10 mt-6 flex items-center justify-center gap-3 md:motion-safe:absolute md:motion-safe:bottom-6 md:motion-safe:left-1/2 md:motion-safe:mt-0 md:motion-safe:-translate-x-1/2">
           <button
             type="button"
             onClick={() => goToStepRef.current(1, true)}
@@ -661,6 +668,15 @@ export default function ScrollShowcase() {
           >
             {showcase.intro.scrollHint}
             <ChevronDown className="h-4 w-4 animate-bounce text-primary" />
+          </button>
+          {/* 跳过动画：一次直达末幕（布置对比、行动入口与页脚）。仅桌面动效模式显示；移动端与减少动效本就自然堆叠 */}
+          <button
+            type="button"
+            onClick={() => goToStepRef.current(4, true)}
+            className="hidden cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-sm text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline md:motion-safe:inline-flex"
+          >
+            跳过动画
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
