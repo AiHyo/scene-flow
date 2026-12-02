@@ -243,11 +243,15 @@ const GEN_ACT_RE = /(?:重新生成|生成|整理|制定|制作|渲染|做|给�
  * ——同样进入主题草稿确认链路（草稿=用户选中的那组内容，确认才替换），不要求用户记固定关键词 */
 const APPLY_ACT_RE = /选择|选用|采用|就用|选定|套用|应用到|应用|替换|定稿|敲定/;
 /** 目标词前 8 字窗口内是否有否定标记（否定就近修饰该目标；「但不要…」中部转折同样生效） */
+/** 正反问「能不能 / 要不要 / 可不可以 / 是不是…」中的「不」是询问不是否定（「能不能帮我出一张效果图」是请求） */
+const AFFIRM_NEG_QUESTION_RE = /([一-龥])不\1/g;
 function negBefore(clause: string, target: string): boolean {
-  let i = clause.indexOf(target);
+  /* 先对整句去掉正反问再取窗口：按窗口截取会把「能不能」切成「不能…」 */
+  const text = clause.replace(AFFIRM_NEG_QUESTION_RE, '');
+  let i = text.indexOf(target);
   while (i >= 0) {
-    if (NEG_MARK_RE.test(clause.slice(Math.max(0, i - 8), i))) return true;
-    i = clause.indexOf(target, i + 1);
+    if (NEG_MARK_RE.test(text.slice(Math.max(0, i - 8), i))) return true;
+    i = text.indexOf(target, i + 1);
   }
   return false;
 }
