@@ -43,7 +43,7 @@ const bodyHas = (text, timeout = 20000) =>
 // 1. Start from the co-planning entry page
 await page.goto(`${BASE}/plan`);
 await page.getByPlaceholder(/描述你的活动想法/).fill('下个月想给团队办一场轻松的团建，大概 20 人');
-await page.getByRole('button', { name: /开始共同策划/ }).click();
+await page.getByRole('button', { name: /开始 AI 共策/ }).click();
 await page.waitForURL(/\/workbench\//, { timeout: 30000 });
 await page.getByPlaceholder('活动名称').waitFor({ timeout: 20000 });
 check('demo badge shown', await bodyHas('演示模式'));

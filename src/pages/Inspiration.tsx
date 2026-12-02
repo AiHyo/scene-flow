@@ -419,7 +419,7 @@ export default function Inspiration() {
         <p className="mb-5 text-sm text-muted-foreground">告诉 AI 你的想法，一起把零散灵感串成整场活动</p>
         <Button asChild>
           <Link to="/plan">
-            携手与AI共同策划
+            开始 AI 共策
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>

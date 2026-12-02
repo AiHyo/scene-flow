@@ -43,7 +43,7 @@ import { aiCatShownOn } from '@/lib/aiCatRoutes';
 
 const MAIN_NAV = [
   { to: '/', label: '首页', icon: Home },
-  { to: '/plan', label: '携手与AI共同策划', icon: Wand2, featured: true },
+  { to: '/plan', label: 'AI 共策', icon: Wand2, featured: true },
   { to: '/inspiration', label: '找灵感', icon: Lightbulb },
   { to: '/cases', label: '案例探索', icon: Layers },
   { to: '/scene', label: '场景布置', icon: ImagePlus },
@@ -273,7 +273,7 @@ export default function SiteNav() {
                 <div className="mb-1 rounded-lg bg-primary/10 p-1">
                   <p className="flex min-h-10 items-center gap-2 px-3 pt-1 text-xs font-medium text-muted-foreground">
                     <Wand2 className="h-3.5 w-3.5 text-primary" />
-                    携手与AI共同策划
+                    AI 共策
                   </p>
                   <button
                     type="button"

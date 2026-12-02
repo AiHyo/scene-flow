@@ -187,7 +187,7 @@ export default function PlanStart() {
         ...(imgurl ? { scene: { beforeUrl: imgurl } } : {}),
       };
       const id = await createProject(shortTitle, payload);
-      toast.success('项目已创建，开始共同策划');
+      toast.success('活动已创建，开始 AI 共策');
       /* 标记新建进入：工作台首条消息允许 AI 自动回应（仅一次，刷新/重开不自动） */
       sessionStorage.setItem('sf-fresh-workbench', id);
       /* 直通数据：刚写入的项目免二次网络读取，进入工作区即渲染（一次性，读取后即删） */
@@ -321,7 +321,7 @@ export default function PlanStart() {
             ) : (
               <Send className="h-4 w-4" />
             )}
-            {creating ? '正在创建活动…' : venue.busy ? '图片上传中…' : visionWorking ? 'AI 正在看图…' : !ready ? '会话准备中…' : '开始共同策划'}
+            {creating ? '正在创建活动…' : venue.busy ? '图片上传中…' : visionWorking ? 'AI 正在看图…' : !ready ? '会话准备中…' : '开始 AI 共策'}
           </Button>
         </div>
 

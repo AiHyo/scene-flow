@@ -541,7 +541,7 @@ export default function ScrollShowcase() {
             <Button asChild size="lg" className="sf-pill-cobalt h-11 rounded-full border-0 px-6 text-[15px] font-semibold hover:opacity-95">
               <Link to="/plan">
                 <Wand2 className="h-4 w-4" />
-                开始共策
+                开始 AI 共策
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
