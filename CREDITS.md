@@ -16,4 +16,4 @@ All other images under `public/images/` are demo assets supplied with the projec
 
 ## Fonts
 
-- [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) and [Noto Serif SC](https://fonts.google.com/noto/specimen/Noto+Serif+SC), via [Fontsource](https://fontsource.org), under the SIL Open Font License 1.1.
+- [Noto Sans SC](https://fonts.google.com/noto/specimen/Noto+Sans+SC) (variable), via [Fontsource](https://fontsource.org), under the SIL Open Font License 1.1.

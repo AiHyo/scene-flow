@@ -2,12 +2,8 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import AppErrorBoundary, { setErrorReporter } from "./components/common/AppErrorBoundary.tsx";
 import { AppWrapper } from "./components/common/PageMeta.tsx";
-import '@fontsource/noto-sans-sc/400.css';
-import '@fontsource/noto-sans-sc/500.css';
-import '@fontsource/noto-sans-sc/700.css';
-import '@fontsource/noto-sans-sc/900.css';
-import '@fontsource/noto-serif-sc/600.css';
-import '@fontsource/noto-serif-sc/700.css';
+/* 一套 woff2 可变字体覆盖 100~900，按 unicode-range 分片按需下载（首页 .font-display 标题与无系统中文字体时的正文兜底） */
+import '@fontsource-variable/noto-sans-sc';
 import "./index.css";
 
 const SENTRY_DSN = import.meta.env['VITE_SENTRY_DSN'] as string | undefined;

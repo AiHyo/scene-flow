@@ -106,7 +106,7 @@ All colors MUST be HSL.
     /* 全局背景：统一浅暖灰纯色（深色主题为深灰纯色），不加光斑/渐变/噪点 */
     background-color: hsl(var(--background));
     @apply text-foreground antialiased;
-    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Helvetica Neue', Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC Variable', 'Helvetica Neue', Arial, sans-serif;
     text-rendering: optimizeLegibility;
   }
 
@@ -115,18 +115,13 @@ All colors MUST be HSL.
   }
 }
 
-/* 全站中文展示字体栈：Noto Sans SC（OFL 开源 Web 字体，苹果式清晰排版）
- * 主次靠字重（400/500/700/900）与字号比例区分，取消装饰体/宋体混搭与描边字 */
-/* 统一字体体系（动态文字海报 · 清晰优先）：主标题用 Noto Sans SC 900（宽阔有力、字形完整），
- * 靠字号 / 字重 / 颜色 / 错位排版 / 运动形成设计感，不依赖难认的艺术字，也不混入毛笔 / 描边 / 落款。 */
+/* 展示字体：首页主标题用 Noto Sans SC（OFL 开源 Web 字体）粗字重（700/900，宽阔有力、字形完整），
+ * 靠字号 / 字重 / 颜色 / 错位排版 / 运动形成设计感，不依赖难认的艺术字。
+ * 使用 @fontsource-variable 可变字体（main.tsx 导入）：一套 woff2 覆盖全部字重，按 unicode-range 分片按需下载。
+ * 正文使用 body 上的系统字体栈，不加载 Web 字体。 */
 .font-display {
-  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   letter-spacing: -0.01em;
-}
-.font-serif-display {
-  font-family: 'Noto Serif SC', 'Noto Sans SC', 'Songti SC', serif;
-  font-weight: 600;
-  letter-spacing: 0.05em;
 }
 
 
