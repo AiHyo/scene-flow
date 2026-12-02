@@ -39,9 +39,14 @@ Learned while making the repo work from a fresh clone (task `11-24-repo-hygiene`
 
 ## Required Patterns
 
-<!-- Patterns that must always be used -->
+Performance conventions from task `12-01-frontend-perf`. Measure with `pnpm build && pnpm size` (first-load JS/CSS) and `pnpm e2e:images` (image bytes per page).
 
-(To be filled by the team)
+- **New pages are lazy routes.** Add them in `src/routes.tsx` with `lazyWithRetry(() => import('@/pages/X'))`, never a static import. `Home` is the only static page (it is the landing page). `lazyWithRetry` reloads once when a chunk is missing after a deploy; `docker/nginx.conf` must keep returning 404 (not `index.html`) for missing `/assets/*`, or that detection breaks.
+- **Don't import heavy SDKs at the top of `main.tsx` / `App.tsx`.** Everything they import lands in every page's first load. Optional integrations load on demand. Example: Sentry is imported dynamically only when `VITE_SENTRY_DSN` is set, and `AppErrorBoundary` reports through `setErrorReporter`.
+- **Fonts:** body text uses the system font stack on `body`. The only web font is `@fontsource-variable/noto-sans-sc` (one woff2 set for all weights), used by `.font-display`. Do not add static `@fontsource/*` weight imports: each one adds about 50 kB gzip of `@font-face` CSS to the render-blocking stylesheet.
+- **Images:** pages show webp sized for their slot. Add the source to the manifest in `scripts/optimize-images.mjs`, run it, and commit the outputs; build and CI never run it.
+  - Venue sample PNGs (`/images/layout-reference/*.png`) are a cross-layer contract: backend `SAMPLE_VENUES` keys, MinIO seeding via the docker-compose mount, `sceneGen.ts` sample detection, `scene.beforeUrl` in saved projects, and the "下载原图" button. Never rename or delete them.
+  - Display them through `sampleImg(url, sizes)` from `src/data/venueSamples.ts`, which returns the webp `src`/`srcSet`; `CompareCanvas` already does this. Pass an accurate `sizes`. With `sizes="33vw"` on a 1440px, 2x screen, the browser picks the 1672w file for a 370px card.
 
 ---
 

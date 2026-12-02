@@ -3,6 +3,8 @@
 > 状态：需求草稿。开始前需补 design.md / implement.md 并经用户确认。
 >
 > 2026-12-01：性能部分 P1~P3（路由懒加载、字体、图片）已拆到 `12-01-frontend-perf`。本任务在它完成后进行，只负责 P4 组件拆分和 U1~U4 UI 细节；下方 P1~P3 及对应验收标准以 `12-01-frontend-perf` 为准。
+>
+> `12-01-frontend-perf` 完成后的现状（`pnpm size`）：首屏 JS gzip 180 kB、CSS 59 kB；`/scene` 图片 0.49 MB。`Workbench.tsx` 1923 行、`AiAssistant.tsx` 1709 行，仍待本任务拆分。拆分后 Workbench chunk（gzip 约 91 kB）的体积也可作为参考指标。
 
 ## Goal
 

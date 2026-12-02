@@ -79,7 +79,18 @@ flowchart LR
 | **越权** | 访客项目迁移改为出示本机访客凭证，不再接受可能泄露的用户 ID | 只知道 UUID 的请求被拒，项目归属不变 |
 | **可观测** | 统一错误体 `{detail, code}`；`X-Request-ID` 贯穿请求与后台任务日志；上游错误统一 502，不把服务商的 401 误报成会话过期 | 错误格式与请求 ID 回传均有测试 |
 
-后端共 81 个测试，使用真实 PostgreSQL 与真实 Alembic 迁移（不用 SQLite 替身），外部 HTTP 由 respx 严格拦截。
+后端共 230 个测试，使用真实 PostgreSQL 与真实 Alembic 迁移（不用 SQLite 替身），外部 HTTP 由 respx 严格拦截。
+
+### 前端性能要点
+
+| 问题 | 做法 | 结果（`pnpm size` / `pnpm e2e:images`） |
+|---|---|---|
+| **首屏下载全部页面**：11 个页面静态导入，单个入口 1.2 MB；Sentry 未配置也打包 | 除落地页外按路由懒加载；部署后旧标签页请求到已删除的 chunk 时刷新一次，仍失败交给错误边界；Sentry 只在配置 DSN 时动态加载 | 首屏 JS gzip **383 → 180 kB** |
+| **CSS 九成是字体**：6 个字重 × 101 个分片 × 2 种格式 = 1,212 条 `@font-face`，应用样式只有 14 kB | 正文用系统字体；展示标题改用一套可变字体（woff2，覆盖全部字重）；删除全站未用的衬线体 | 首屏 CSS gzip **320 → 59 kB**；字体文件 1,176 → 98 个 |
+| **照片存成无损 PNG**：场景布置页一打开下载 18.6 MB | PNG 原图路径是与后端的契约（样例识别、对象存储种子、下载原图），保持不动；页面经 `sampleImg()` 显示按位置选尺寸的 webp | `/scene` 图片 **18.6 MB → 0.49 MB**；首页 1.6 MB → 0.35 MB |
+| **Docker 部署未压缩** | nginx 开启 gzip；带哈希的资源长期缓存，入口 HTML 不缓存；缺失的 chunk 返回 404 而不是回退到 HTML | 入口 JS 传输 320 → 104 kB；SSE 代理不压缩，流式输出不受影响 |
+
+路由冒烟测试（`pnpm e2e:routes`）逐个页面客户端跳转，并模拟 chunk 已被删除的旧标签页，验证只刷新一次、不会循环。
 
 ## 快速开始
 
@@ -148,6 +159,15 @@ pnpm dev --host 127.0.0.1
 ```bash
 pnpm lint     # tsgo 类型检查 + Biome + ast-grep 规则 + Tailwind 校验 + 构建冒烟测试
 pnpm build    # 生产构建
+pnpm size     # 首屏 JS / CSS 体积（读取 dist/index.html，需先 build）
+node scripts/optimize-images.mjs   # 换图后重新生成页面用的 webp
+```
+
+性能冒烟只需要静态前端（`pnpm build && pnpm preview --port 4173`）：
+
+```bash
+E2E_CHANNEL=chrome pnpm e2e:routes   # 各路由懒加载 + 旧 chunk 丢失时只刷新一次
+E2E_CHANNEL=chrome pnpm e2e:images   # 各页面图片传输量
 ```
 
 后端测试需要一个可随意清空的 PostgreSQL 数据库：
@@ -196,7 +216,8 @@ uv run python -m evals.run --live          # 只重跑部分用例：--only chat
 - [x] **无密钥演示模式**：clone 后无需任何 API key 即可体验完整流程
 - [x] **离线评测**：19 条规则用例，真实模型录制 + CI 回放（[报告](docs/evals/report.md)）
 - [x] **后端安全加固**：SSRF 白名单、AI 任务持久化与归属校验、按用户限流、乐观锁、后端测试（见「后端工程要点」）
-- [ ] **前端性能与体验**：路由懒加载、字体与图片瘦身、拆分巨型组件
+- [x] **前端性能**：路由懒加载、Sentry 按需加载、字体与图片瘦身、nginx 压缩与缓存（见「前端性能要点」）
+- [ ] **前端结构与体验**：拆分巨型组件（`Workbench` / `AiAssistant`）、首页动画跳过入口等 UI 细节
 - [ ] **对话协议结构化**：把对话中的「建议方向 / 调整建议」等协议行改为结构化事件流
 
 ## AI 协作开发方式
