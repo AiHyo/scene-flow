@@ -52,9 +52,18 @@ Performance conventions from task `12-01-frontend-perf`. Measure with `pnpm buil
 
 ## Testing Requirements
 
-<!-- What level of testing is expected -->
+Three layers, from cheapest to most realistic (task `11-24-frontend-perf-ux`):
 
-(To be filled by the team)
+| Layer | Command | Runs in CI | Covers |
+|---|---|---|---|
+| Unit (vitest, jsdom) | `pnpm test` | yes, frontend job after Lint | Pure modules under `src/services/` (`src/services/__tests__/*.test.ts`) |
+| Route smoke (Playwright) | `pnpm e2e:routes` against `pnpm preview` | no | Every lazy route renders, stale-chunk reload then error boundary |
+| Full flow (Playwright, Docker) | `pnpm e2e:demo`, `pnpm e2e:conflict` against an isolated stack (`docker compose -p sf-e2e`, port 58080) | no | Create project → chat → scheme → scene image → adjust; version conflict |
+
+- **Pure logic gets a unit test when it is extracted or changed.** Intent classification (`facts.classifyUserIntent`), protocol-line stripping and inspiration-ref parsing (`chatIntent.ts`) are tested with real Chinese phrases, positive and negative.
+- **Pin current behaviour, then change it in a separate commit.** When splitting a file, tests assert what the code does today; a behaviour fix comes with its own regression case (example: 「能不能帮我出一张效果图」 was classified as a negation because of the 不 in 能不能).
+- **Locally, Playwright uses system Chrome** (`E2E_CHANNEL=chrome`); its bundled browsers are not installed.
+- **e2e scripts select buttons by visible text.** Changing button copy means updating `e2e/*.mjs` in the same commit (`grep -rn "<old text>" e2e/`).
 
 ---
 

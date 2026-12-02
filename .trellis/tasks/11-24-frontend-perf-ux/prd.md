@@ -31,8 +31,18 @@
 
 ## Acceptance Criteria
 
-- [ ] `Workbench.tsx` 与 `AiAssistant.tsx` 单文件均 < 600 行；拆出的每个文件也 < 600 行。
-- [ ] 行为不变：`pnpm e2e:demo` 13/13、`pnpm e2e:conflict` 通过、`pnpm e2e:routes` 通过；`pnpm lint` 通过。
-- [ ] 首页桌面端 1 次点击即到达末拍；键盘 End、移动端堆叠、减少动效路径不受影响。
-- [ ] 桌面与 390px 移动端截图复核：小猫不遮挡首页进度点、活动广场不出现两只猫；首页副标题无孤字换行。
-- [ ] 首屏体积不回退（`pnpm size` JS gzip ≤ 185 kB、CSS gzip ≤ 62 kB）。
+- [x] `Workbench.tsx` 与 `AiAssistant.tsx` 单文件均 < 600 行；拆出的每个文件也 < 600 行。（1923→442、1709→221；拆出文件最大 534 行）
+- [x] 行为不变：`pnpm e2e:demo` 13/13、`pnpm e2e:conflict` 13/13、`pnpm e2e:routes` 通过；`pnpm lint` 通过；新增 `pnpm test` 65 条。
+- [x] 首页桌面端 1 次点击即到达末拍；键盘 End、移动端堆叠、减少动效路径不受影响。（「跳过动画」复用 End 的 `goToStep(4)`，只在 `md:motion-safe` 显示）
+- [x] 桌面与 390px 移动端截图复核：小猫不遮挡首页进度点、活动广场不出现两只猫；首页副标题无孤字换行。（实施中改为首页不显示小猫：左侧通道会挤到首屏 CTA）
+- [x] 首屏体积不回退（`pnpm size` JS gzip 180.5 kB、CSS gzip 58.6 kB）。
+
+## Outcome
+
+- U4：用户确认保持「找灵感 / 案例探索」两个入口；入口与按钮统一为「AI 共策 / 开始 AI 共策」，说明文字用「与 AI 共同策划」。
+- 补单测时发现并修复 3 个既有问题（与拆分分开提交，均带回归用例）：
+  - 「只改配色，其余不变」清空主题 / 场景 / 文案（`adjustApply`）。
+  - 配色幂等判断文案三项误用 `||`。
+  - 正反问「能不能 / 要不要」被识别为否定（`facts.classifyUserIntent`）。
+- 删除无引用的 `SCENE_GEN_RE` / `SCHEME_GEN_RE` / `NEG_GEN_RE`。
+- 仍 > 600 行、可后续拆分：`PlanModule.tsx` 1473、`SceneModule.tsx` 1339、`ScrollShowcase.tsx` 955。

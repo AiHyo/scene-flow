@@ -92,6 +92,19 @@ flowchart LR
 
 路由冒烟测试（`pnpm e2e:routes`）逐个页面客户端跳转，并模拟 chunk 已被删除的旧标签页，验证只刷新一次、不会循环。
 
+### 前端结构
+
+工作台的两个巨型组件按职责拆分，搬移代码不改写逻辑，用 `e2e:demo` / `e2e:conflict` 全流程回归确认行为不变：
+
+| 文件 | 拆分前 | 拆分后 | 拆出 |
+|---|---|---|---|
+| `pages/Workbench.tsx` | 1923 行 | 442 行 | 持久化与版本冲突、对话记录、生成动作、写回等 6 个 hook；调整卡写入的纯计算 `services/adjustApply.ts`；头部与成果面板组件 |
+| `workbench/AiAssistant.tsx` | 1709 行 | 221 行 | 对话主流程 hook；协议行剥离、灵感引用等纯函数 `services/chatIntent.ts`；消息、卡片、输入区等 7 个组件 |
+
+拆出的纯函数补了 65 条 vitest 单测（`pnpm test`，CI 运行）。写测试时发现并修复了 3 个线上就存在的问题：
+「只改配色，其余不变」会清空主题、场景布置（含效果图）和文案；配色幂等判断把文案三项写成「或」，旧色词残留不再替换；
+「能不能帮我出一张效果图」里的「不」被当成否定，既不生图还禁止了后续生图。
+
 ## 快速开始
 
 ### 方式一：Docker Compose 一键启动
@@ -158,6 +171,7 @@ pnpm dev --host 127.0.0.1
 
 ```bash
 pnpm lint     # tsgo 类型检查 + Biome + ast-grep 规则 + Tailwind 校验 + 构建冒烟测试
+pnpm test     # 前端单测（vitest，services 下的纯函数）
 pnpm build    # 生产构建
 pnpm size     # 首屏 JS / CSS 体积（读取 dist/index.html，需先 build）
 node scripts/optimize-images.mjs   # 换图后重新生成页面用的 webp
@@ -217,7 +231,7 @@ uv run python -m evals.run --live          # 只重跑部分用例：--only chat
 - [x] **离线评测**：19 条规则用例，真实模型录制 + CI 回放（[报告](docs/evals/report.md)）
 - [x] **后端安全加固**：SSRF 白名单、AI 任务持久化与归属校验、按用户限流、乐观锁、后端测试（见「后端工程要点」）
 - [x] **前端性能**：路由懒加载、Sentry 按需加载、字体与图片瘦身、nginx 压缩与缓存（见「前端性能要点」）
-- [ ] **前端结构与体验**：拆分巨型组件（`Workbench` / `AiAssistant`）、首页动画跳过入口等 UI 细节
+- [x] **前端结构与体验**：拆分巨型组件（`Workbench` / `AiAssistant`）并补单测、首页动画跳过入口等 UI 细节（见「前端结构」）
 - [ ] **对话协议结构化**：把对话中的「建议方向 / 调整建议」等协议行改为结构化事件流
 
 ## AI 协作开发方式

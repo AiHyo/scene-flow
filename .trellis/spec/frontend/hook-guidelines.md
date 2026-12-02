@@ -6,46 +6,36 @@
 
 ## Overview
 
-<!--
-Document your project's hook conventions here.
+Custom hooks hold stateful logic extracted from pages and large components. There is no data-fetching library: API calls go through `src/services/api.ts` / `ai.ts` and `src/lib/apiClient.ts`, and hooks own the loading/error state around them.
 
-Questions to answer:
-- What custom hooks do you have?
-- How do you handle data fetching?
-- What are the naming conventions?
-- How do you share stateful logic?
--->
-
-(To be filled by the team)
+| Hook | Owns |
+|---|---|
+| `useProjectPersistence` | Project load, 800 ms debounced save, immediate save for key changes, serial save queue, optimistic-lock conflict handling, leave-page flush |
+| `useChatLog` | Append / patch chat messages, welcome message |
+| `useChatActions` | Scheme / theme / copies / scene generation triggers, module navigation, task logging |
+| `useChatWriteback` | Condition sync, draft apply, adjust-card write-back (wraps `services/adjustApply.computeAdjust`) |
+| `useAssistantChat` | AI partner conversation: send / respond / retry, streaming, scroll follow, auto-respond |
+| `useAdjustCardAction` | Adjust card apply / skip / edit |
+| `usePanelWidth` | Resizable side panel width |
 
 ---
 
 ## Custom Hook Patterns
 
-<!-- How to create and structure custom hooks -->
-
-(To be filled by the team)
-
----
-
-## Data Fetching
-
-<!-- How data fetching is handled (React Query, SWR, etc.) -->
-
-(To be filled by the team)
+- **One concern per hook**, returning an object of state and handlers. The page composes hooks; hooks don't call each other's internals.
+- **Pure parts go to `services/`.** A hook wraps them with `setState`, persistence and messages. Example: `computeAdjust(data, card)` returns `{ result }` (early exit) or `{ nextData, modules, failed, undoneFields }`; `useChatWriteback.applyAdjust` does the `setData` and `persist`.
+- **Values read inside async code or timers are refs** (`dataRef`, `saveTimer`, `dirtyRef`, `adjustInFlightRef`). Pass the ref object across hooks.
+- **Hooks that take callbacks from props keep the prop names** (`onChatLogUpdate`, `onAdjust`) so call sites read the same as before extraction.
 
 ---
 
 ## Naming Conventions
 
-<!-- Hook naming rules (use*, etc.) -->
-
-(To be filled by the team)
+`use` + concern in camelCase, file named after the hook (`useProjectPersistence.ts`). Exported types sit next to the hook (`SaveState`, `ProjectPersistence`).
 
 ---
 
 ## Common Mistakes
 
-<!-- Hook-related mistakes your team has made -->
-
-(To be filled by the team)
+- **Effect order changes when effects move into hooks.** Effects run in declaration order, so calling a hook first moves all its effects ahead of the page's own. This is fine only when the effects are independent; check pairs such as `dataRef` sync before the leave-page flush.
+- **Partial objects passed to a helper that returns all fields.** `syncColorWords` returns `undefined` for fields it did not receive; assigning its whole result wiped theme, scene and copies when the user restricted the scope. Only take the fields you passed in.
