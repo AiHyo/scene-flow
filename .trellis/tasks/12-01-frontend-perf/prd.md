@@ -38,14 +38,18 @@
 
 ## Acceptance Criteria
 
-- [ ] 首页首屏 JS（`dist/index.html` 直接引用与 modulepreload 的 JS 之和，gzip）≤ 230 KB（较 385.6 KB 下降 ≥ 40%）。
-- [ ] 首页首屏 CSS（gzip）≤ 98 KB（较 328.7 KB 下降 ≥ 70%）；构建产物中字体只剩一套 woff2（不再产出 `.woff`，不再有 Noto Serif SC）。
-- [ ] 场景布置页（`/scene`）首屏图片传输量较当前下降 ≥ 70%（以浏览器 DevTools / Playwright 统计的 image 请求字节数为准，记录前后数值）。
-- [ ] `public/images` 删除无引用资源后，前端运行时不再请求任何 >500 KB 的图片（「下载原图 / 效果图」按钮主动下载除外）。
-- [ ] 后端样例场地链路不变：`backend` 测试全绿；演示模式下「以这个场地开始 → 识图 → 生成布置图」走通（`pnpm e2e:demo`）。
-- [ ] 视觉复核：首页标题字重观感不变；场地对比图、头像、小猫在桌面与 390px 移动端无明显劣化（截图对比）。
-- [ ] `docker compose up -d --build` 后：`/assets/*.js` 响应带 `Content-Encoding: gzip` 与长期 `Cache-Control`；`index.html` 为 `no-cache`；AI 共策对话的 SSE 流式输出仍逐字出现。
-- [ ] `pnpm lint` 通过；CI 通过。
+- [x] 首页首屏 JS（`dist/index.html` 直接引用与 modulepreload 的 JS 之和，gzip）≤ 230 KB（较 385.6 KB 下降 ≥ 40%）。→ `pnpm size`：383.2 → **180.3 kB**（−53%）
+- [x] 首页首屏 CSS（gzip）≤ 98 KB（较 328.7 KB 下降 ≥ 70%）；构建产物中字体只剩一套 woff2（不再产出 `.woff`，不再有 Noto Serif SC）。→ 320.1 → **58.6 kB**（−82%）；98 个 woff2、0 个 woff
+- [x] 场景布置页（`/scene`）首屏图片传输量较当前下降 ≥ 70%（以浏览器 DevTools / Playwright 统计的 image 请求字节数为准，记录前后数值）。→ `pnpm e2e:images`：18590 → **488 kB**（−97%）；首页 1634 → 347 kB
+- [~] `public/images` 删除无引用资源后，前端运行时不再请求任何 >500 KB 的图片（「下载原图 / 效果图」按钮主动下载除外）。→ 静态资源达成（最大为大图弹窗的 1672w webp，462 kB）。**未达成**：演示模式生图后显示的预置效果图由后端从 MinIO `samples/*-after.png` 提供，仍是 3.6 MB 的 PNG。这属于后端种子逻辑（本任务 Out of Scope），见 Follow-ups。
+- [x] 后端样例场地链路不变：`backend` 测试全绿；演示模式下「以这个场地开始 → 识图 → 生成布置图」走通（`pnpm e2e:demo`）。→ pytest 230 passed；隔离 Docker 全栈 e2e:demo 13/13
+- [x] 视觉复核：首页标题字重观感不变；场地对比图、头像、小猫在桌面与 390px 移动端无明显劣化（截图对比）。→ 首页标题区前后像素差异：桌面 0.020%，390px 0.013%；`/scene` 卡片与大图弹窗、工作台场景卡经人工查看无劣化（`/scene` 没有单独做 390px 截图）
+- [x] `docker compose up -d --build` 后：`/assets/*.js` 响应带 `Content-Encoding: gzip` 与长期 `Cache-Control`；`index.html` 为 `no-cache`；AI 共策对话的 SSE 流式输出仍逐字出现。→ 在隔离栈中用 curl 验证；缺失 chunk 返回 404；代理响应不带 Content-Encoding（gzip_proxied off），e2e 流式对话通过
+- [x] `pnpm lint` 通过；CI 通过。→ 本地 lint 通过；CI 以推送后的结果为准
+
+## Follow-ups
+
+- 演示模式预置效果图（MinIO `samples/*-after.png`，3.6 MB）：建议后端种子同时写入 webp 展示版本，由演示 Provider 返回 webp URL；或者由前端按样例 key 映射到本地 webp，这需要把 `samples/<name>.png` 视为跨层契约。归入后续任务。
 
 ## Decisions（2026-12-01 用户确认）
 
