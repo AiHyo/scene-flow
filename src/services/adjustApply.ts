@@ -147,9 +147,9 @@ export function computeAdjust(data: ProjectData, card: AdjustCard): AdjustOutcom
       (!syncTheme || (data.theme?.highlights ?? []).every((h) => noOld(typeof h === 'string' ? h : ''))) &&
       (!syncScene || noOld(data.scene?.style)) &&
       (!syncCopies ||
-        noOld(data.copies?.invite) ||
-        noOld(data.copies?.hosting) ||
-        (data.copies?.onsite ?? []).every((t) => noOld(typeof t === 'string' ? t : '')));
+        (noOld(data.copies?.invite) &&
+          noOld(data.copies?.hosting) &&
+          (data.copies?.onsite ?? []).every((t) => noOld(typeof t === 'string' ? t : ''))));
     if (allSettled && (card.status === 'pending' || card.status === 'failed' || card.status === 'editing' || card.status === 'applying')) {
       return { result: { ok: true, modules: ['plan'] } };
     }
@@ -236,11 +236,10 @@ export function computeAdjust(data: ProjectData, card: AdjustCard): AdjustOutcom
       { ...(syncTheme ? { theme } : {}), ...(syncScene ? { scene } : {}), ...(syncCopies ? { copies } : {}) },
       plan.visualTheme.trim()
     );
-    if (cleaned.theme !== theme || cleaned.copies !== copies || cleaned.scene !== scene) {
-      theme = cleaned.theme;
-      copies = cleaned.copies;
-      scene = cleaned.scene;
-    }
+    /* 只取实际参与同步的字段：未传入的字段 syncColorWords 返回 undefined，整体赋值会清空主题 / 场景（含原图、效果图）/ 文案 */
+    if (syncTheme) theme = cleaned.theme;
+    if (syncScene) scene = cleaned.scene;
+    if (syncCopies) copies = cleaned.copies;
   }
   if (want('theme') && plan.theme) {
     /* 字段级：只写明确提供的字段；slogan 为 null/空串表示明确清空 */

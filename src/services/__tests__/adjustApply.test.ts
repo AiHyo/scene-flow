@@ -92,14 +92,17 @@ describe('computeAdjust：前置拦截（不写入）', () => {
     expect(r).toEqual({ ok: true, modules: ['plan'] });
   });
 
-  it('幂等识别里文案三项是「或」关系：邀请函仍含旧色词但主持词干净时也判定已落地', () => {
+  /* 回归：文案三项曾是「或」关系，主持词干净就判定已落地，邀请函 / 现场指引里的旧色词永远不会被替换 */
+  it('文案里仍有旧色词：不判定已落地，继续同步替换', () => {
     const d = baseData();
     d.requirements = { ...d.requirements, visualTheme: { value: '珊瑚粉', source: 'confirmed' } };
     d.theme = { ...d.theme, highlights: ['珊瑚粉气球拱门'] };
     d.scene = { ...d.scene, style: '珊瑚粉清新' };
     d.copies = { invite: '浅蓝色调的派对', hosting: '欢迎', onsite: ['浅蓝气球墙'] };
-    const r = returned(computeAdjust(d, card({ visualTheme: '珊瑚粉' })));
-    expect(r).toEqual({ ok: true, modules: ['plan'] });
+    const o = written(computeAdjust(d, card({ visualTheme: '珊瑚粉' })));
+    expect(o.nextData.copies?.invite).toBe('珊瑚粉色调的派对');
+    expect(o.nextData.copies?.onsite).toEqual(['珊瑚粉气球墙']);
+    expect(o.nextData.copies?.hosting).toBe('欢迎');
   });
 
   it('用户要改主题名/口号，建议却只写了配色：阻止应用', () => {
@@ -159,17 +162,15 @@ describe('computeAdjust：配色与主题', () => {
     expect(o.nextData.materials).toBe(d.materials);
   });
 
-  /* 已知问题（拆分时发现，按要求只记录不修）：范围受限时 syncColorWords 只收到部分字段，
-   * 未传入的 theme / scene / copies 返回 undefined，随后被整体赋值给局部变量并写入 nextData，
-   * 于是「只改配色」反而清空了活动主题、场景布置（含原图 / 效果图）和文案。修复后应改为断言三者引用不变。 */
-  it('「只改配色，其余不变」：写入视觉主题；当前实现会把未同步的主题 / 场景 / 文案置为 undefined（已知问题）', () => {
+  /* 回归：范围受限时未同步的字段曾被置为 undefined，「只改配色」反而清空了主题、场景布置（含原图 / 效果图）和文案 */
+  it('「只改配色，其余不变」：写入视觉主题，未同步的主题 / 场景 / 文案原样保留', () => {
     const d = baseData();
     const o = written(computeAdjust(d, card({ visualTheme: '珊瑚粉' }, { sourceText: '只改配色，其余不变' })));
     expect(o.nextData.requirements?.visualTheme?.value).toBe('珊瑚粉');
     expect(o.modules).toEqual(['plan']);
-    expect('theme' in o.nextData && o.nextData.theme).toBeUndefined();
-    expect('scene' in o.nextData && o.nextData.scene).toBeUndefined();
-    expect('copies' in o.nextData && o.nextData.copies).toBeUndefined();
+    expect(o.nextData.theme).toBe(d.theme);
+    expect(o.nextData.scene).toBe(d.scene);
+    expect(o.nextData.copies).toBe(d.copies);
   });
 
   it('主题字段级合并：只写提供的字段，slogan 为 null 表示清空', () => {
