@@ -1,16 +1,20 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import RouteFallback from '@/components/common/RouteFallback';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
+/* 首页是落地页，静态导入避免「入口 → 首页 chunk」的请求瀑布；其余页面按路由懒加载 */
 import Home from '@/pages/Home';
-import Inspiration from '@/pages/Inspiration';
-import Cases from '@/pages/Cases';
-import PlanStart from '@/pages/PlanStart';
-import SceneStart from '@/pages/SceneStart';
-import Resources from '@/pages/Resources';
-import Workbench from '@/pages/Workbench';
-import Preview from '@/pages/Preview';
-import Projects from '@/pages/Projects';
-import Plaza from '@/pages/Plaza';
-import NotFound from '@/pages/NotFound';
+
+const Inspiration = lazyWithRetry(() => import('@/pages/Inspiration'));
+const Cases = lazyWithRetry(() => import('@/pages/Cases'));
+const PlanStart = lazyWithRetry(() => import('@/pages/PlanStart'));
+const SceneStart = lazyWithRetry(() => import('@/pages/SceneStart'));
+const Resources = lazyWithRetry(() => import('@/pages/Resources'));
+const Workbench = lazyWithRetry(() => import('@/pages/Workbench'));
+const Preview = lazyWithRetry(() => import('@/pages/Preview'));
+const Projects = lazyWithRetry(() => import('@/pages/Projects'));
+const Plaza = lazyWithRetry(() => import('@/pages/Plaza'));
+const NotFound = lazyWithRetry(() => import('@/pages/NotFound'));
 
 export interface RouteConfig {
   name: string;
@@ -35,12 +39,14 @@ export const routes: RouteConfig[] = [
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      {routes.map((route) => (
-        <Route key={route.path} path={route.path} element={route.element} />
-      ))}
-      <Route path="/sample" element={<Navigate to="/" replace />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        {routes.map((route) => (
+          <Route key={route.path} path={route.path} element={route.element} />
+        ))}
+        <Route path="/sample" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }

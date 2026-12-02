@@ -8,6 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": ".rules/lint.sh",
+    "size": "node scripts/first-load-size.mjs",
+    "e2e:routes": "node e2e/route-smoke.mjs",
+    "e2e:images": "node e2e/image-weight.mjs",
     "e2e:conflict": "node e2e/version-conflict.mjs",
     "e2e:demo": "node e2e/demo-flow.mjs"
   },

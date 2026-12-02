@@ -1,3 +1,4 @@
+import { gsap as gsapLib } from 'gsap';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -164,9 +165,10 @@ export default function FloatingCat() {
     let disposed = false;
     let waitTimer: number | null = null;
 
-    void import('gsap').then((mod) => {
+    /* gsap 已被首页等静态导入、位于入口包，这里静态引用即可；保留一个微任务的延迟与原先时序一致 */
+    void Promise.resolve().then(() => {
       if (disposed || !mounted.current) return;
-      const gsap = (mod.gsap ?? mod) as NonNullable<typeof gsapRef.current>;
+      const gsap = gsapLib as unknown as NonNullable<typeof gsapRef.current>;
       gsapRef.current = gsap;
       const start = pickTarget();
       gsap.set(outer, { x: start.x, y: start.y });
