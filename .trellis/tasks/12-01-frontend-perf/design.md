@@ -38,7 +38,7 @@
 
 使用方现状：正文是系统字体栈（PingFang SC / Microsoft YaHei 优先，Noto Sans SC 兜底）；`.font-display` 只用于首页 `ScrollShowcase` 的大标题（字重 700/900）；`.font-serif-display` 无人使用。
 
-**方案（待确认 Q3）**：删除全部 6 个静态字重导入，改用 `@fontsource-variable/noto-sans-sc`：
+**方案（已确认 2026-12-01）**：删除全部 6 个静态字重导入，改用 `@fontsource-variable/noto-sans-sc`：
 
 - 一套 woff2 可变字体覆盖 100~900，不再按字重各下载一套，也去掉 woff 后备格式（目标浏览器都支持 woff2）。
 - 仍按 unicode-range 分片，浏览器只下载页面实际出现的字所在的分片。
@@ -48,14 +48,14 @@
 放弃的方案：
 
 - **按页面文字子集化成一个字体文件**：体积最小（单文件约 30 KB、CSS 几乎为 0），但需要 fonttools 之类的构建工具，而且首页文案一改就要重新生成，容易漏，维护成本大于收益。
-- **完全去掉 Web 字体，用系统粗体**：macOS（PingFang Heavy）效果接近，但 Windows 的微软雅黑只有常规和粗体两档，字重 900 会退化为 700，首页标题的观感会变。作为 Q3 的备选项交给用户选择。
+- **完全去掉 Web 字体，用系统粗体**：macOS（PingFang Heavy）效果接近，但 Windows 的微软雅黑只有常规和粗体两档，字重 900 会退化为 700，首页标题的观感会变。用户已选择可变字体方案。
 - **字体 CSS 只在首页按需加载**：需要首页也懒加载，或者动态 `import()` CSS 导致标题先用系统字体渲染再切换（FOUT），对首页动画冲击明显。变体字体 CSS 只有约 30 KB 且可长期缓存，不值得为它增加复杂度。
 
 ## 5. 图片（R4、R5）
 
 ### 5.1 场地参考图：原图不动，增加展示用派生图
 
-PNG 路径是跨层契约（后端 `SAMPLE_VENUES` 的键、`docker-compose` 的种子挂载、`sceneGen.ts` 的样例识别、旧项目数据里可能存着的 `scene.beforeUrl`），因此 **PNG 原图保留在原处、路径不变（待确认 Q1）**，只新增展示用 webp：
+PNG 路径是跨层契约（后端 `SAMPLE_VENUES` 的键、`docker-compose` 的种子挂载、`sceneGen.ts` 的样例识别、旧项目数据里可能存着的 `scene.beforeUrl`），因此 **PNG 原图保留在原处、路径不变（已确认 2026-12-01）**，只新增展示用 webp：
 
 ```
 public/images/layout-reference/
@@ -79,11 +79,11 @@ public/images/layout-reference/
 | `sceneflow-ai-cat.png`（512²，透明） | 悬浮小猫、AI 助手插画 | → webp（保留 alpha），删除 PNG |
 | `sceneflow-ai-cat-face.png`（512²） | 聊天头像 | → 256² webp，删除 PNG |
 
-### 5.3 删除无引用资源（待确认 Q2）
+### 5.3 删除无引用资源（已确认 2026-12-01）
 
 PRD 中列出的 `plaza/*`、`plaza-avatars/*`、`user-cat.png`、`ai-companion-*.png`、`ai-cat.png`、模板残留 SVG、`images/favicon.ico`。删除前用 `rg` 对 `src/ backend/ docker/ index.html e2e/` 逐个复核文件名；`CREDITS.md` 中「plaza demo content」措辞同步更新。
 
-### 5.4 转码脚本（待确认 Q4）
+### 5.4 转码脚本（已确认 2026-12-01）
 
 - `scripts/optimize-images.mjs`，依赖 `sharp`（devDependency）：读取一个显式的「源文件 → 输出尺寸 / 质量」清单，生成 webp。webp 质量默认 82，透明图 90，effort 6。
 - 生成物提交进仓库：构建和 Docker 镜像都不需要运行该脚本，CI 也不需要安装 sharp 的原生二进制。

@@ -47,6 +47,13 @@
 - [ ] `docker compose up -d --build` 后：`/assets/*.js` 响应带 `Content-Encoding: gzip` 与长期 `Cache-Control`；`index.html` 为 `no-cache`；AI 共策对话的 SSE 流式输出仍逐字出现。
 - [ ] `pnpm lint` 通过；CI 通过。
 
+## Decisions（2026-12-01 用户确认）
+
+- D1 场地参考 PNG 原图保留在原处、路径不变；页面显示另行生成的 webp 派生图。验收以页面传输量为准，不以仓库体积为准。
+- D2 PRD 中列出的无引用资源全部删除（含广场示例图与头像）。
+- D3 首页标题改用 `@fontsource-variable/noto-sans-sc` 可变字体；删除 Noto Serif SC。
+- D4 引入 `sharp` 开发依赖，并提交 `scripts/optimize-images.mjs`；生成的 webp 提交进仓库。
+
 ## Out of Scope
 
 - `Workbench.tsx` / `AiAssistant.tsx` 拆分、请求缓存层、所有 UI/UX 调整（归 `11-24-frontend-perf-ux`）。
