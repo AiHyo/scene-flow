@@ -31,7 +31,7 @@ import { MATERIAL_RESOURCES } from '@/data/resources';
 import { sampleImg, VENUE_SAMPLES, type VenueSample } from '@/data/venueSamples';
 import { usePendingImage } from '@/hooks/usePendingImage';
 import { apiRequest } from '@/lib/apiClient';
-import { cn } from '@/lib/utils';
+import { cn, imageExt } from '@/lib/utils';
 import { compressImage, uploadImage } from '@/services/api';
 import { normalizeTags } from '@/services/sceneTags';
 import { fromQuery } from '@/services/returnContext';
@@ -460,7 +460,7 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       const theme = (data.requirements?.visualTheme?.value as string) || data.theme?.name || '布置效果图';
-      a.download = `布置效果图-${theme.slice(0, 12)}-${new Date().toISOString().slice(0, 10)}.jpg`;
+      a.download = `布置效果图-${theme.slice(0, 12)}-${new Date().toISOString().slice(0, 10)}${imageExt(blob.type)}`;
       document.body.appendChild(a);
       a.click();
       a.remove();

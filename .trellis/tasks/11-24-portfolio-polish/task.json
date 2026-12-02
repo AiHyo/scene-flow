@@ -23,7 +23,8 @@
     "11-24-backend-hardening",
     "11-24-ai-orchestration",
     "11-24-frontend-perf-ux",
-    "12-01-frontend-perf"
+    "12-01-frontend-perf",
+    "12-01-generated-image-webp"
   ],
   "parent": null,
   "relatedFiles": [],

@@ -7,10 +7,12 @@ original frontend contracts (vision `retCode`, scene `task_status`).
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.image_codec import to_display_webp
 from app.ai.image_refs import resolve_image_ref, validate_image_ref
 from app.ai.providers import get_providers
 from app.ai.quota import enforce_quota
@@ -55,6 +57,10 @@ async def query_vision(db: AsyncSession, user: Profile, task_id: str) -> tuple[i
 
 
 async def _store_generated(data: bytes) -> str:
+    webp = await asyncio.to_thread(to_display_webp, data)
+    if webp is not None:
+        url, _ = await upload(get_storage(), webp, folder="generated", ext=".webp", content_type="image/webp")
+        return url
     is_png = data.startswith(b"\x89PNG")
     url, _ = await upload(
         get_storage(),

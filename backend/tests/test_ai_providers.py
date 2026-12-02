@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import re
 from pathlib import Path
 
 import pytest
 import respx
+from PIL import Image
 
 from app.ai.image_refs import seed_sample_venues
 from app.ai.providers import ai_mode, get_providers
@@ -131,7 +133,14 @@ async def test_demo_scene_returns_prepared_after_image_for_samples(client, make_
 
     assert result["task_status"] == "succeed"
     key = result["images"][0]["url"].removeprefix("http://minio.test/media/")
-    assert (await storage.get(key)).data == (SAMPLE_DIR / "02-graduation-after.png").read_bytes()
+    assert key.startswith("generated/") and key.endswith(".webp")
+    obj = await storage.get(key)
+    source = SAMPLE_DIR / "02-graduation-after.png"
+    # 预置效果图以 WebP 存储：同尺寸、体积远小于 PNG 原图
+    assert obj.content_type == "image/webp"
+    with Image.open(io.BytesIO(obj.data)) as stored, Image.open(source) as original:
+        assert stored.format == "WEBP" and stored.size == original.size
+    assert len(obj.data) < source.stat().st_size / 4
 
 
 async def test_demo_scene_refuses_user_photos_instead_of_faking(client, make_guest, demo, storage):

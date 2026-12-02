@@ -28,6 +28,7 @@ CI replays `docs/evals/recordings.json`: every case's messages hash must match t
 
 - `app/ai/providers/`: `LLMProvider` (`stream_chat`, `complete_json`), `VisionProvider`, sync / async image generation. Implementations: OpenAI-compatible, Kling, Mock.
 - Providers never see user URLs. The service layer resolves image references through `ai.image_refs` and passes bytes (`ResolvedImage`); async providers that fetch images themselves (Kling) receive only public URLs of validated keys.
+- Generated images (sync, async and mock) are all stored through `service._store_generated`. It re-encodes them to WebP (`ai.image_codec`, quality 82, longest side 2048; runs in a thread) and stores the original bytes only if decoding fails. This is safe because a generated image is never sent back to a model: scene generation always references the venue photo. Frontend downloads take the file extension from the response MIME type (`imageExt`), never a hard-coded `.jpg`.
 - Provider selection: `AI_PROVIDER=auto` uses real models when `LLM_API_KEY` is set and demo mode otherwise; an explicit `openai` without a key is a 503, never a silent fallback.
 
 ## Demo mode

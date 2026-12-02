@@ -37,3 +37,12 @@ export function formatDate(
     ...opts,
   }).format(new Date(date));
 }
+
+/** 下载文件名的扩展名按实际内容类型决定（生成图现为 webp，历史生成图可能是 png/jpg） */
+export function imageExt(mimeType: string): string {
+  const type = mimeType.split(';')[0].trim().toLowerCase();
+  if (type === 'image/webp') return '.webp';
+  if (type === 'image/png') return '.png';
+  if (type === 'image/gif') return '.gif';
+  return '.jpg';
+}

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { MaterialCard, VenueSection } from '@/components/workbench/ResourceCards';
 import { useAuth } from '@/contexts/AuthContext';
 import { getMaterialMatches } from '@/data/resources';
+import { imageExt } from '@/lib/utils';
 import { getProject } from '@/services/api';
 import { isUnknownReqValue, buildPendings, REQ_VAL_FIELDS } from '@/services/deliverables';
 import { knownTotal, remainingOf, subtotalLabel, unitPriceLabel, unpricedItems } from '@/services/budgetMath';
@@ -123,7 +124,7 @@ export default function Preview() {
       const blob = await res.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `场地布置效果图-${new Date().toISOString().slice(0, 10)}.jpg`;
+      a.download = `场地布置效果图-${new Date().toISOString().slice(0, 10)}${imageExt(blob.type)}`;
       document.body.appendChild(a);
       a.click();
       a.remove();

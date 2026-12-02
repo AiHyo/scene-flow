@@ -49,7 +49,7 @@ import { matchPartnerCatalog, PARTNER_CATALOG, PARTNER_NEGATION_RE } from '@/dat
 import { getMaterialMatches, MATERIAL_RESOURCES, type MaterialResource } from '@/data/resources';
 import { fromQuery } from '@/services/returnContext';
 import { usePendingImage } from '@/hooks/usePendingImage';
-import { cn } from '@/lib/utils';
+import { cn, imageExt } from '@/lib/utils';
 import type { ReplyDetail } from '@/services/ai';
 import { aiChat, parseAdjustCard, parseSuggestedDirections, stripAdjustBlock } from '@/services/ai';
 import { genId, understandImage } from '@/services/api';
@@ -372,7 +372,7 @@ const activeTags = lrTags.length > 0 ? lrTags : scTags.length > 0 ? scTags : ['�
       const blob = await res.blob();
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `场地布置效果图-${new Date().toISOString().slice(0, 10)}.jpg`;
+      a.download = `场地布置效果图-${new Date().toISOString().slice(0, 10)}${imageExt(blob.type)}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
