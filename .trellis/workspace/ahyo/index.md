@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
+- **Total Sessions**: 9
 - **Last Active**: 2026-12-03
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~218 | Active |
+| `journal-1.md` | ~241 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-12-03 | 拆分 PlanModule 与 SceneModule | `32bfefe`, `45f777a` | `worktree-split-modules` |
 | 8 | 2026-12-03 | 预算解析小修、Docker 限额透传、E2E 进 CI | `6e2b3f2`, `d04673d`, `c31b8ab`, `76089f6` | `worktree-small-fact-fixes` |
 | 7 | 2026-12-03 | 方案生成期间手改的预算上限被覆盖 | `2ac57a5`, `8cb2b02` | `worktree-scheme-stale-limit` |
 | 6 | 2026-12-02 | 认证接口限流 | `da6b2e5`, `cec7e4a`, `f2bb74d`, `04c8a4c` | `worktree-auth-rate-limit` |

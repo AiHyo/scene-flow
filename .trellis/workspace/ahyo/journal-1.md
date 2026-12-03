@@ -216,3 +216,26 @@ doGenScheme 返回后改读持久化层 getLatestData()，不再用生成开始�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 9: 拆分 PlanModule 与 SceneModule
+<!-- trellis-session: v=2 fp=91b2bfe9bf42d496 -->
+
+**Date**: 2026-12-03
+**Task**: 拆分 PlanModule 与 SceneModule
+**Branch**: `worktree-split-modules`
+
+### Summary
+
+PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块组件、3 个纯函数模块，单测 +40 共 238）；trellis-check 逐行比对无行为漂移；演示栈四组 E2E 与真实模型识图 3/3、全流程 17/17 通过。另修拆分中发现的四个既有问题（重新选择无效、锚点缺失、历史主题选用落空、下载文件名）。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `32bfefe` | chore(task): 规划 split-modules（拆分 PlanModule 与 SceneModule） |
+| `45f777a` | refactor(web): 拆分 PlanModule 与 SceneModule（搬移不改写） |
+
+### Status
+
+[OK] **Completed**
