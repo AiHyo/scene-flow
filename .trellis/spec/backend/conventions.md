@@ -38,10 +38,40 @@
 
 - Every AI call writes an `ai_task` row (`kind`: chat | vision | scene). The row is both the async task state and the usage ledger for rate limiting.
 - Order inside a request: config check → validate refs → `enforce_quota` → create row → `commit` → `runner.submit`. Commit before submitting: background work uses its own session and must see the row.
-- `enforce_quota` takes a per-(user, kind) advisory lock with `SET LOCAL lock_timeout`, so count + insert is atomic and a waiting request gives up with 429 instead of hanging.
+- `enforce_quota` takes a per-(user, kind) advisory lock via `core.ratelimit.lock_key` (`SET LOCAL lock_timeout`), so count + insert is atomic and a waiting request gives up with 429 instead of hanging.
 - If a provider call that happens inside the request fails (Kling submit), let the transaction roll back: no row, no quota consumed.
 - Query endpoints look tasks up by `id + owner_id + kind`; anything else is a uniform 404.
 - Keep frontend contracts stable: vision `retCode` (0 / 1 / -1), scene `task_status` (`succeed` / `failed` / other = keep polling).
+
+## Rate limiting primitive
+
+- `app.core.ratelimit`: `lock_key(db, key, wait_ms=...)` (`SET LOCAL lock_timeout` + `pg_advisory_xact_lock(hashtext(key))`, timeout → 429 `retry_after=1`) and `raise_if_over(count, oldest, limit=, window=, message=)` (Retry-After = time until the oldest event in the window expires).
+- Both the AI quota and the auth limits use it. Ledgers are Postgres tables (`ai_task`, `auth_attempt`), never Redis or process memory, so limits hold across instances.
+- When a request needs several locks, always take them in the same order (login: IP key, then email key). Login checks the IP count *before* taking the email lock, so a flood refused by the IP limit never queues on the email key (where it could push the owner's own login into a lock-timeout 429). The email lock is then held through bcrypt until commit, which keeps the failure count exact under parallel guesses (tested: `limit + 3` parallel wrong passwords → exactly `limit` 401s).
+
+## Auth rate limits
+
+From task `12-02-auth-rate-limit`. Service: `app/services/auth_limits.py`; ledger `auth_attempt(kind, ip, email, success, created_at)`.
+
+| Endpoint | Key | Counts | Default |
+|---|---|---|---|
+| `/auth/login` | `auth:login-ip:<ip>` | all attempts | 30 / 15 min (`AUTH_LOGIN_PER_IP`) |
+| `/auth/login` | `auth:login-email:<email>` | **failures only**, any IP | 5 / 15 min (`AUTH_LOGIN_FAIL_PER_EMAIL`) |
+| `/auth/register` | `auth:register-ip:<ip>` | all attempts, including "email already registered" | 5 / hour |
+| `/auth/anon` | `auth:anon-ip:<ip>` | **new** guest profiles only | 20 / hour |
+
+- The check runs before the password check or any write; over the limit → `RateLimited` (429, `Retry-After`, readable wait time in `detail`). Refused attempts are not recorded, so refused requests never extend a lock. Known, accepted limit of any per-account failure lock: an attacker who sends one wrong password whenever a slot frees up keeps the account locked (while getting only 5 guesses per window); countermeasures such as CAPTCHA or trusted-device exemptions are out of scope.
+- Once the email limit is hit, the correct password is refused too (no "sixth guess"). Successful logins never count against the email, so nobody can lock out an account by logging into their own.
+- A failed attempt must be `record`ed **and committed before raising** (401 / 409); raising rolls the transaction back and would drop the record.
+- Re-login with an existing guest credential is never counted or limited.
+- Ledger rows older than one day are deleted at startup (`prune_old_attempts`).
+
+## Client IP
+
+- Use `app.core.client_ip.client_ip(request)`, never `request.client.host` or headers directly.
+- `X-Real-IP` (set by Nginx) is used only when the direct peer is in `TRUSTED_PROXY_CIDRS` (default: loopback and private ranges, which covers the Docker network); otherwise the peer address. IPv4-mapped IPv6 (`::ffff:a.b.c.d`) is unwrapped to IPv4 for both the proxy check and the key. Malformed values (including `ip:port`) fall back to the peer. `X-Forwarded-For` is not parsed. IPv6 clients are keyed per address, not per /64 (Nginx listens on IPv4 only).
+- This is only safe because the backend port is published on `127.0.0.1` only (`docker-compose.yml`): external clients must go through Nginx.
+- Tests: the default test client's peer is `127.0.0.1` (trusted), so send `X-Real-IP` to simulate client IPs; use `httpx.ASGITransport(app=app, client=(host, port))` for an untrusted peer.
 
 ## Optimistic locking (projects)
 
