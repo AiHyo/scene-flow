@@ -83,3 +83,7 @@ From task `12-02-auth-rate-limit`. Service: `app/services/auth_limits.py`; ledge
 
 - `APP_ENV=dev` (default) allows the built-in JWT secret so the project runs right after cloning. `APP_ENV=prod` refuses to start with a missing, known-example or shorter-than-32-character `JWT_SECRET`.
 - CORS is an explicit allow-list (`CORS_ORIGINS`) with `allow_credentials=False`; the frontend uses bearer tokens, not cookies.
+- **Defaults live only in `app/core/config.py`.** `Settings` uses `env_ignore_empty=True`, so an empty value counts as unset.
+  - `docker-compose.yml` passes optional tuning variables as `${VAR:-}` (the `QUOTA_*`, `AUTH_*` and `TRUSTED_PROXY_CIDRS` settings). When the variable is unset the container receives an empty string and the default from `config.py` applies.
+  - Don't repeat the default in compose: two copies drift apart. Without `env_ignore_empty`, an empty string makes `int` settings fail to parse at startup.
+  - `tests/test_auth_limits.py::test_empty_limit_env_vars_fall_back_to_defaults` covers this behaviour.

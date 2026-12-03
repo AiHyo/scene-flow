@@ -31,6 +31,9 @@ class Settings(BaseSettings):
         env_file=_env_files(),
         env_file_encoding="utf-8",
         extra="ignore",
+        # 空字符串视为未设置：docker-compose 用 ${VAR:-} 透传可选项，未配置时回落到这里的默认值，
+        # 默认值只维护一处（否则 int 项会因空串解析失败）
+        env_ignore_empty=True,
     )
 
     # 运行环境：dev 允许内置默认密钥以便 clone 即跑；prod 强制安全配置

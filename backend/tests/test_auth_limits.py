@@ -324,6 +324,19 @@ def test_invalid_trusted_proxy_config_is_rejected_at_startup():
         Settings(trusted_proxy_cidrs="127.0.0.1/32,not-a-network")
 
 
+def test_empty_limit_env_vars_fall_back_to_defaults(monkeypatch):
+    """docker-compose 以 ${VAR:-} 透传可选限额：未配置时是空串，必须回落默认值而不是解析失败"""
+    monkeypatch.setenv("AUTH_LOGIN_PER_IP", "")
+    monkeypatch.setenv("QUOTA_CHAT_GUEST_PER_HOUR", "")
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "")
+    monkeypatch.setenv("AUTH_REGISTER_PER_IP_PER_HOUR", "2")
+    s = Settings()
+    assert s.auth_login_per_ip == Settings.model_fields["auth_login_per_ip"].default
+    assert s.quota_chat_guest_per_hour == Settings.model_fields["quota_chat_guest_per_hour"].default
+    assert s.trusted_proxy_cidrs == Settings.model_fields["trusted_proxy_cidrs"].default
+    assert s.auth_register_per_ip_per_hour == 2
+
+
 # ---------------------------------------------------------------- ledger
 
 
