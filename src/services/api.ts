@@ -159,13 +159,11 @@ export async function uploadImage(
 
 /* ---------- 图像理解（两步真实看图：提交 → 轮询） ---------- */
 
-export async function submitImageUnderstanding(
-  question: string,
-  imageUrl: string
-): Promise<string> {
+/** 识图问题由后端固定（请求中带 question 字段会被拒绝），这里只提交图片地址 */
+export async function submitImageUnderstanding(imageUrl: string): Promise<string> {
   const res = await apiRequest<{ taskId: string }>('/api/v1/ai/vision/request', {
     method: 'POST',
-    body: JSON.stringify({ question: question.slice(0, 100), url: imageUrl }),
+    body: JSON.stringify({ url: imageUrl }),
   });
   if (!res.taskId) throw new Error('识图任务提交失败');
   return res.taskId;
@@ -181,11 +179,8 @@ export async function queryImageUnderstanding(
 }
 
 /** 真实看图：提交任务并轮询直至获得图片描述 */
-export async function understandImage(
-  imageUrl: string,
-  question = '请详细描述这张场地照片中的空间结构、墙面门窗、天花地面与可见物件。'
-): Promise<string> {
-  const taskId = await submitImageUnderstanding(question, imageUrl);
+export async function understandImage(imageUrl: string): Promise<string> {
+  const taskId = await submitImageUnderstanding(imageUrl);
   const deadline = Date.now() + 24000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 1200));

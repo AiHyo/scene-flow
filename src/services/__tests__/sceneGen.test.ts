@@ -1,5 +1,17 @@
-import { buildScenePrompt, DEFAULT_SCENE_STYLE, resolveSceneStyle } from '@/services/sceneGen';
+import { apiRequest } from '@/lib/apiClient';
+import { DEFAULT_SCENE_STYLE, resolveSceneStyle, submitSceneGeneration } from '@/services/sceneGen';
 import type { ProjectData } from '@/types/types';
+
+vi.mock('@/lib/apiClient', () => ({ apiRequest: vi.fn() }));
+const mockedRequest = vi.mocked(apiRequest);
+
+async function submittedBody(data: ProjectData, opts?: Parameters<typeof submitSceneGeneration>[1]) {
+  mockedRequest.mockReset();
+  mockedRequest.mockResolvedValue({ task_id: 't1', task_status: 'submitted', prompt: '后端提示词' });
+  const res = await submitSceneGeneration(data, opts);
+  const [path, init] = mockedRequest.mock.calls[0];
+  return { res, path, body: JSON.parse(String(init?.body)) };
+}
 
 /* 12-02 真实模型走查 F4：生图时风格回退为默认写入快照，比较时用原始 scene.style（空串），刚生成就误报「要求已变化」 */
 describe('resolveSceneStyle（生图风格唯一解析规则）', () => {
@@ -36,8 +48,47 @@ describe('resolveSceneStyle（生图风格唯一解析规则）', () => {
     expect(resolveSceneStyle({ ...data, scene: { ...data.scene, style: '森系' } })).not.toBe(snapshot);
   });
 
-  it('生成请求使用同一风格取值', () => {
-    expect(buildScenePrompt({ scene: { style: '森系' } })).toContain('主题风格：森系');
-    expect(buildScenePrompt({})).toContain(`主题风格：${DEFAULT_SCENE_STYLE}`);
+  it('生成请求使用同一风格取值', async () => {
+    const img = 'https://x/a.png';
+    expect((await submittedBody({ scene: { beforeUrl: img, style: '森系' } })).body.options.style).toBe('森系');
+    expect((await submittedBody({ scene: { beforeUrl: img } })).body.options.style).toBe(DEFAULT_SCENE_STYLE);
+  });
+});
+
+/* 12-02 image-prompts-backend：生图提示词由后端组装，前端只发项目快照与布置选项 */
+describe('submitSceneGeneration（只发数据）', () => {
+  const data: ProjectData = {
+    scene: { beforeUrl: 'https://x/a.png', density: 'rich', tags: ['花艺'], extra: '主桌加花' },
+    requirements: { headcount: { value: '30 人', source: 'confirmed' } },
+    chatLog: [{ id: 'm1', role: 'user', content: '很长的对话', ts: 1 }],
+  };
+
+  it('请求体不含提示词，选项按 显式指定 → 场景面板 → 默认 解析', async () => {
+    const { path, body } = await submittedBody(data);
+    expect(path).toBe('/api/v1/ai/scene/submit');
+    expect(body).not.toHaveProperty('prompt');
+    expect(body.options).toEqual({ style: DEFAULT_SCENE_STYLE, density: 'rich', tags: ['花艺'], extra: '主桌加花' });
+    expect(body.image_list).toEqual([{ image: 'https://x/a.png' }]);
+    expect(body.aspect_ratio).toBe('auto');
+    expect(body.project.requirements).toEqual(data.requirements);
+    expect(body.project).not.toHaveProperty('chatLog');
+
+    const overridden = await submittedBody(data, { style: '奶油风', density: 'simple', tags: [], extra: '' });
+    expect(overridden.body.options).toEqual({ style: '奶油风', density: 'simple', tags: [], extra: '' });
+  });
+
+  it('返回后端实际使用的提示词', async () => {
+    const { res } = await submittedBody(data);
+    expect(res).toEqual({ taskId: 't1', prompt: '后端提示词' });
+  });
+
+  it('缺少场地原图或选项超限时不发请求', async () => {
+    mockedRequest.mockReset();
+    await expect(submitSceneGeneration({ scene: {} })).rejects.toThrow('缺少有效的场地原图');
+    await expect(submitSceneGeneration(data, { extra: '长'.repeat(301) })).rejects.toThrow('补充说明');
+    await expect(submitSceneGeneration(data, { tags: Array.from({ length: 13 }, (_, i) => `t${i}`) })).rejects.toThrow(
+      '布置元素'
+    );
+    expect(mockedRequest).not.toHaveBeenCalled();
   });
 });
