@@ -23,13 +23,18 @@ SAMPLE_DIR = Path(__file__).resolve().parents[2] / "public" / "images" / "layout
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
 
+def sse_frames(body: str) -> list[dict]:
+    return [json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ") and line != "data: [DONE]"]
+
+
 def sse_text(body: str) -> str:
     """Reassemble the streamed reply from OpenAI chunk frames."""
-    out = []
-    for line in body.splitlines():
-        if line.startswith("data: ") and line != "data: [DONE]":
-            out.append(json.loads(line[6:])["choices"][0]["delta"].get("content", ""))
-    return "".join(out)
+    return "".join(f["choices"][0]["delta"].get("content", "") for f in sse_frames(body) if "choices" in f)
+
+
+def sse_events(body: str) -> list[dict]:
+    """The `sceneflow` structured events (at most one, right before [DONE])."""
+    return [f["sceneflow"] for f in sse_frames(body) if "sceneflow" in f]
 
 
 @pytest.fixture
@@ -168,15 +173,19 @@ async def test_demo_chat_is_still_rate_limited(client, make_guest, demo, monkeyp
 # ---------------------------------------------------------------- scripted demo replies
 
 
-async def _demo_chat(client, guest, text: str, **extra) -> str:
+async def _demo_chat_raw(client, guest, text: str, **extra) -> str:
     resp = await client.post(
         "/api/v1/ai/plan/chat", json={"project": {}, "userText": text, **extra}, headers=guest.headers
     )
     assert resp.status_code == 200, resp.text
-    return sse_text(resp.text)
+    return resp.text
 
 
-# Same patterns the frontend uses (src/services/ai.ts, src/components/workbench/AiAssistant.tsx)
+async def _demo_chat(client, guest, text: str, **extra) -> str:
+    return sse_text(await _demo_chat_raw(client, guest, text, **extra))
+
+
+# Protocol-line patterns (theme line: src/hooks/useAssistantChat.ts); cards themselves come from app.ai.chat_events
 DIRECTION_LINE = re.compile(r"^建议方向[：:]\s*([^|｜]+)[|｜]([^|｜]+)[|｜](.+)$", re.M)
 THEME_LINE = re.compile(r"建议主题[：:]\s*([^\n（()，,。；;]{2,24})")
 ADJUST_BLOCK = re.compile(r"```调整建议\s*\n([\s\S]*?)```")
@@ -198,6 +207,23 @@ async def test_demo_color_change_emits_valid_adjust_card(client, make_guest, dem
     card = json.loads(ADJUST_BLOCK.search(reply).group(1).strip())
     assert card["plan"] == {"visualTheme": "薄荷绿与米白"}
     assert set(card) == {"change", "affects", "keep", "pending", "manualWarn", "plan"}
+
+
+async def test_demo_replies_go_through_the_same_event_wrapper(client, make_guest, demo):
+    """Demo mode must exercise the event path the frontend now builds cards from."""
+    guest = await make_guest()
+    body = await _demo_chat_raw(client, guest, "只把配色改成薄荷绿与米白，其他不动")
+    [event] = sse_events(body)
+    assert event["adjust"]["plan"] == {"visualTheme": "薄荷绿与米白"}
+    assert event["adjust"]["sourceText"] == "只把配色改成薄荷绿与米白，其他不动"
+    assert event["directions"] == []
+
+    body = await _demo_chat_raw(client, guest, "想办一场团建，还没想好")
+    [event] = sse_events(body)
+    assert event["adjust"] is None
+    assert [d["name"] for d in event["directions"]] == ["草地野餐交流会", "小组协作挑战赛", "城市漫步寻宝"]
+
+    assert sse_events(await _demo_chat_raw(client, guest, "预算还够吗")) == []
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,865 @@
+[
+  {
+    "name": "plain_no_structure",
+    "text": "好的，我们先聊聊人数和预算，再决定方向～",
+    "sourceText": "帮我想想",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "color_only_demo_like",
+    "text": "好的，我按你的意思整理了一个调整建议，确认后才会写入。\n（演示模式示例回复）\n```调整建议\n{\"change\":\"把活动配色调整为「浅蓝与白色」\",\"affects\":[\"活动视觉主题配色\"],\"keep\":[\"流程\",\"费用明细\"],\"pending\":[],\"manualWarn\":[],\"plan\":{\"visualTheme\":\"浅蓝与白色\"}}\n```",
+    "sourceText": "  只把配色改成浅蓝与白色，流程和费用都不要动  ",
+    "adjust": {
+      "change": "把活动配色调整为「浅蓝与白色」",
+      "affects": [
+        "活动视觉主题配色"
+      ],
+      "keep": [
+        "流程",
+        "费用明细"
+      ],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "浅蓝与白色"
+      },
+      "sourceText": "只把配色改成浅蓝与白色，流程和费用都不要动"
+    },
+    "directions": []
+  },
+  {
+    "name": "bad_json",
+    "text": "好的，我按你的意思整理了一个调整建议，确认后才会写入。\n```调整建议\n{change: '改配色', plan: {visualTheme: '红'}}\n```",
+    "sourceText": "改配色",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "missing_change",
+    "text": "```调整建议\n{\"plan\":{\"visualTheme\":\"红\"}}\n```",
+    "sourceText": "改",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "change_not_string",
+    "text": "```调整建议\n{\"change\":1,\"plan\":{\"visualTheme\":\"红\"}}\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "plan_empty_string",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":\"\"}\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "plan_zero",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":0}\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "plan_array_and_string_lists",
+    "text": "```调整建议\n{\"change\":\"改\",\"affects\":\"流程\",\"keep\":[\"a\",1,null,\"b\"],\"pending\":[true,\"价格待询\"],\"manualWarn\":{},\"plan\":[]}\n```",
+    "sourceText": "",
+    "adjust": {
+      "change": "改",
+      "affects": [],
+      "keep": [
+        "a",
+        "b"
+      ],
+      "pending": [
+        "价格待询"
+      ],
+      "manualWarn": [],
+      "plan": {}
+    },
+    "directions": []
+  },
+  {
+    "name": "plan_string",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":\"visualTheme=红\"}\n```",
+    "adjust": {
+      "change": "改",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {}
+    },
+    "directions": []
+  },
+  {
+    "name": "raw_array",
+    "text": "```调整建议\n[1, 2, 3]\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "raw_null",
+    "text": "```调整建议\nnull\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "nan_literal_rejected",
+    "text": "```调整建议\n{\"change\": \"改\", \"plan\": {\"budgetAdd\": [{\"name\": \"气球\", \"qty\": NaN, \"unitPrice\": 5}]}}\n```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "no_newline_after_tag",
+    "text": "```调整建议 {\"change\":\"改\",\"plan\":{\"visualTheme\":\"红\"}}```",
+    "adjust": null,
+    "directions": []
+  },
+  {
+    "name": "two_blocks_first_wins",
+    "text": "```调整建议\n{\"change\":\"第一张\",\"plan\":{\"visualTheme\":\"暖橙\"}}\n```\n中间\n```调整建议\n{\"change\":\"第二张\",\"plan\":{\"visualTheme\":\"墨绿\"}}\n```",
+    "adjust": {
+      "change": "第一张",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "暖橙"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "short_field_rejections",
+    "text": "```调整建议\n{\"change\":\"改主题\",\"plan\":{\"visualTheme\":\"保留原有的蓝色调整体风格\",\"theme\":{\"name\":\"草地|合伙人\",\"slogan\":\"一起，长成一片森林。\",\"highlights\":[\"温暖\",\"协作|共创\",\"一二三四五六七八九十一二三四五六七\",\"  成长  \",\"\",3]},\"sceneStyle\":\"\\\"现代\\\"\"}}\n```",
+    "adjust": {
+      "change": "改主题",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "theme": {
+          "highlights": [
+            "温暖",
+            "成长"
+          ]
+        }
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "short_field_ok_and_clear_slogan",
+    "text": "```调整建议\n{\"change\":\"改主题\",\"plan\":{\"visualTheme\":\"  浅蓝\\n 与白色  \",\"theme\":{\"name\":\"  草地合伙人  \",\"slogan\":null,\"highlights\":\"温暖、协作，成长/分享;;  ；\"},\"sceneStyle\":\"清新自然\"}}\n```",
+    "adjust": {
+      "change": "改主题",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "浅蓝 与白色",
+        "theme": {
+          "name": "草地合伙人",
+          "slogan": null,
+          "highlights": [
+            "温暖",
+            "协作",
+            "成长",
+            "分享"
+          ]
+        },
+        "sceneStyle": "清新自然"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "theme_empty_slogan_and_overlong",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":{\"visualTheme\":\"一二三四五六七八九十一二三四五六七八九十一二三四五\",\"theme\":{\"name\":12,\"slogan\":\"\"},\"sceneStyle\":5}}\n```",
+    "adjust": {
+      "change": "改",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "theme": {
+          "slogan": null
+        }
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "theme_nothing_valid",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":{\"theme\":{\"name\":\"采用新名字替换成更好的\",\"highlights\":[]},\"visualTheme\":null}}\n```",
+    "adjust": {
+      "change": "改",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {}
+    },
+    "directions": []
+  },
+  {
+    "name": "schedule_patch_variants",
+    "text": "```调整建议\n{\"change\":\"调整流程\",\"plan\":{\"schedulePatch\":[{\"time\":\"14:00\"},{\"id\":\"  s1  \",\"time\":\" 14:30 \"},{\"name\":\"签到\",\"time\":null,\"duration\":\"\",\"note\":\"备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注\",\"rename\":\"  入场签到  \"},{\"name\":\"只有名字\"},{\"name\":\"  \",\"id\":\"\",\"time\":\"15:00\"},{\"id\":7,\"name\":\"茶歇\",\"duration\":\"一二三四五六七八九十一二三四五六七八九十一二三\"},{\"name\":\"抽奖\",\"note\":5,\"time\":\"   \"},[\"name\",\"x\"],\"签到\",null]}}\n```",
+    "adjust": {
+      "change": "调整流程",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "schedulePatch": [
+          {
+            "id": "s1",
+            "time": "14:30"
+          },
+          {
+            "name": "签到",
+            "time": null,
+            "duration": null,
+            "note": "备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注备注",
+            "rename": "入场签到"
+          },
+          {
+            "name": "茶歇",
+            "duration": "一二三四五六七八九十一二三四五六七八九十"
+          }
+        ]
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "schedule_add_and_remove",
+    "text": "```调整建议\n{\"change\":\"加环节\",\"plan\":{\"scheduleAdd\":[{\"name\":\"抽奖\",\"time\":\"15:15\",\"duration\":\"15分钟\",\"note\":\"茶歇后\"},{\"name\":\"\"},{\"name\":\"   \"},{\"name\":123},{\"name\":\"一二三四五六七八九十一二三四五六七八九十一二三\",\"time\":\"下午两点半左右开始\",\"duration\":15},{\"name\":\" 合影 \",\"time\":1500,\"note\":\"  全员  \"},null,[]],\"scheduleRemoveNames\":\"抽奖、合影/茶歇\\n舞台;;一二三四五六七八九十一二三四五六七八九十一\"}}\n```",
+    "adjust": {
+      "change": "加环节",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "scheduleAdd": [
+          {
+            "name": "抽奖",
+            "time": "15:15",
+            "duration": "15分钟",
+            "note": "茶歇后"
+          },
+          {
+            "name": "一二三四五六七八九十一二三四五六七八九十",
+            "time": "下午两点半左右开",
+            "duration": "",
+            "note": ""
+          },
+          {
+            "name": "合影",
+            "time": "",
+            "duration": "",
+            "note": "全员"
+          }
+        ],
+        "scheduleRemoveNames": [
+          "抽奖",
+          "合影",
+          "茶歇",
+          "舞台"
+        ]
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "remove_names_array_filters",
+    "text": "```调整建议\n{\"change\":\"删\",\"plan\":{\"scheduleRemoveNames\":[\"舞台\",\"{x}\",\"a|b\",\"\\\"q\\\"\",\"一二三四五六七八九十一二三四五六七八九十一\",\"  \",3],\"budgetRemoveNames\":[],\"materialsRemoveNames\":[\"  气球  \",\"｜\"]}}\n```",
+    "adjust": {
+      "change": "删",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "scheduleRemoveNames": [
+          "舞台"
+        ],
+        "materialsRemoveNames": [
+          "气球"
+        ]
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "budget_add_numbers",
+    "text": "```调整建议\n{\"change\":\"加费用\",\"plan\":{\"budgetAdd\":[{\"name\":\"气球\",\"qty\":\"3\",\"unitPrice\":\"5\"},{\"name\":\"彩带\",\"qty\":\"abc\",\"unitPrice\":\"abc\"},{\"name\":\"灯串\",\"qty\":0,\"unitPrice\":0},{\"name\":\"桌布\",\"qty\":\"0x10\",\"unitPrice\":null},{\"name\":\"贴纸\",\"qty\":\" 2 \",\"unitPrice\":\" 1.5 \"},{\"name\":\"水\",\"qty\":true,\"unitPrice\":false},{\"name\":\"纸杯\",\"qty\":[5],\"unitPrice\":[]},{\"name\":\"餐巾\",\"qty\":\"1e2\",\"unitPrice\":\"Infinity\"},{\"name\":\"奖品\",\"qty\":2.5,\"unitPrice\":12345678901234567000},{\"name\":\"咖啡\",\"qty\":\"-0\",\"unitPrice\":\"1_000\"},{\"name\":\"茶点\",\"qty\":{},\"unitPrice\":\"  \"},{\"name\":\"  礼品  \",\"qty\":null},{\"name\":\"一二三四五六七八九十一二三四五六七八九十一\",\"qty\":1},{\"name\":\"   \",\"qty\":1},{\"name\":5,\"qty\":1},{\"name\":\"场地\",\"qty\":\"0b11\",\"unitPrice\":\"0o17\"},{\"name\":\"音响\",\"qty\":\"+5\",\"unitPrice\":\".5\"},{\"name\":\"投影\",\"qty\":\"5.\",\"unitPrice\":\"-Infinity\"}]}}\n```",
+    "adjust": {
+      "change": "加费用",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "budgetAdd": [
+          {
+            "name": "气球",
+            "qty": 3,
+            "unitPrice": 5
+          },
+          {
+            "name": "彩带",
+            "qty": 1,
+            "unitPrice": 0
+          },
+          {
+            "name": "灯串",
+            "qty": 1,
+            "unitPrice": 0
+          },
+          {
+            "name": "桌布",
+            "qty": 16,
+            "unitPrice": null
+          },
+          {
+            "name": "贴纸",
+            "qty": 2,
+            "unitPrice": 1.5
+          },
+          {
+            "name": "水",
+            "qty": 1,
+            "unitPrice": 0
+          },
+          {
+            "name": "纸杯",
+            "qty": 5,
+            "unitPrice": 0
+          },
+          {
+            "name": "餐巾",
+            "qty": 100,
+            "unitPrice": null
+          },
+          {
+            "name": "奖品",
+            "qty": 2.5,
+            "unitPrice": 12345678901234567000
+          },
+          {
+            "name": "咖啡",
+            "qty": 1,
+            "unitPrice": 0
+          },
+          {
+            "name": "茶点",
+            "qty": 1,
+            "unitPrice": 0
+          },
+          {
+            "name": "礼品",
+            "qty": 1,
+            "unitPrice": null
+          },
+          {
+            "name": "场地",
+            "qty": 3,
+            "unitPrice": 15
+          },
+          {
+            "name": "音响",
+            "qty": 5,
+            "unitPrice": 0.5
+          },
+          {
+            "name": "投影",
+            "qty": 5,
+            "unitPrice": null
+          }
+        ]
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "materials_add_qty_strings",
+    "text": "```调整建议\n{\"change\":\"加物料\",\"plan\":{\"materialsAdd\":[{\"name\":\"气球\",\"qty\":2},{\"name\":\"彩带\",\"qty\":2.5,\"category\":\"  装饰道具类别很长的名字  \"},{\"name\":\"灯串\",\"qty\":null,\"category\":\"\"},{\"name\":\"桌布\",\"qty\":true,\"category\":3},{\"name\":\"贴纸\",\"qty\":[1,2,null]},{\"name\":\"水\",\"qty\":{\"n\":1}},{\"name\":\"纸杯\",\"qty\":\"很多很多很多很多很多很多很多\"},{\"name\":\"餐巾\",\"qty\":1e+21},{\"name\":\"奖品\",\"qty\":1e-7},{\"name\":\"咖啡\",\"qty\":0.1},{\"name\":\"茶点\",\"qty\":123456789012},{\"name\":\"投影\",\"qty\":0.000015},{\"name\":\"音响\",\"qty\":12345678901234567000},{\"name\":\"  礼品  \"},{\"name\":\"一二三四五六七八九十一二三四五六七八九十一\",\"qty\":1}]}}\n```",
+    "adjust": {
+      "change": "加物料",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "materialsAdd": [
+          {
+            "category": "其他",
+            "name": "气球",
+            "qty": "2"
+          },
+          {
+            "category": "装饰道具类别很长",
+            "name": "彩带",
+            "qty": "2.5"
+          },
+          {
+            "category": "其他",
+            "name": "灯串",
+            "qty": ""
+          },
+          {
+            "category": "其他",
+            "name": "桌布",
+            "qty": "true"
+          },
+          {
+            "category": "其他",
+            "name": "贴纸",
+            "qty": "1,2,"
+          },
+          {
+            "category": "其他",
+            "name": "水",
+            "qty": "[object Obje"
+          },
+          {
+            "category": "其他",
+            "name": "纸杯",
+            "qty": "很多很多很多很多很多很多"
+          },
+          {
+            "category": "其他",
+            "name": "餐巾",
+            "qty": "1e+21"
+          },
+          {
+            "category": "其他",
+            "name": "奖品",
+            "qty": "1e-7"
+          },
+          {
+            "category": "其他",
+            "name": "咖啡",
+            "qty": "0.1"
+          },
+          {
+            "category": "其他",
+            "name": "茶点",
+            "qty": "123456789012"
+          },
+          {
+            "category": "其他",
+            "name": "投影",
+            "qty": "0.000015"
+          },
+          {
+            "category": "其他",
+            "name": "音响",
+            "qty": "123456789012"
+          },
+          {
+            "category": "其他",
+            "name": "礼品",
+            "qty": ""
+          }
+        ]
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "scene_fields",
+    "text": "```调整建议\n{\"change\":\"改布置\",\"plan\":{\"sceneTags\":\"灯串，气球;；花艺/ 桌布 \",\"sceneStyle\":\"保持不变的原有风格设定\",\"sceneExtra\":\"  入口处放\\n  签到板  \"}}\n```",
+    "adjust": {
+      "change": "改布置",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "sceneTags": [
+          "灯串",
+          "气球",
+          "花艺",
+          "桌布"
+        ],
+        "sceneExtra": "入口处放 签到板"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "scene_extra_long_cut_at_punct",
+    "text": "```调整建议\n{\"change\":\"改布置\",\"plan\":{\"sceneTags\":[\"灯串\",\"一二三四五六七八九十一二三四五六七\",\"a\\\"b\"],\"sceneExtra\":\"入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，最后在舞台背景墙上挂满暖黄色的灯串和手写祝福卡片。\"}}\n```",
+    "adjust": {
+      "change": "改布置",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "sceneTags": [
+          "灯串"
+        ],
+        "sceneExtra": "入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，入口处摆放签到板与欢迎气球拱门，"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "scene_extra_long_no_punct",
+    "text": "```调整建议\n{\"change\":\"改布置\",\"plan\":{\"sceneExtra\":\"暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖\"}}\n```",
+    "adjust": {
+      "change": "改布置",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "sceneExtra": "暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "scene_extra_long_punct_too_early",
+    "text": "```调整建议\n{\"change\":\"改布置\",\"plan\":{\"sceneExtra\":\"入口，暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖\",\"sceneStyle\":null}}\n```",
+    "adjust": {
+      "change": "改布置",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "sceneExtra": "入口，暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖暖"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "sanitize_reply_collapses_spaces_in_json",
+    "text": "你好（如果昵称未知则用\"你\"），我来调整   一下。  \n\n\n\n```调整建议\n{\"change\": \"把配色改成  浅蓝\", \"plan\": {\"visualTheme\": \"浅蓝  与\\t\\t白色\", \"sceneExtra\": \"a    b\"}}\n```\n\n\n",
+    "sourceText": "\t改成浅蓝\n",
+    "adjust": {
+      "change": "把配色改成 浅蓝",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "浅蓝 与\t\t白色",
+        "sceneExtra": "a b"
+      },
+      "sourceText": "改成浅蓝"
+    },
+    "directions": []
+  },
+  {
+    "name": "js_whitespace_semantics",
+    "text": "```调整建议\n{\"change\":\"改\",\"plan\":{\"visualTheme\":\"﻿浅蓝　\",\"sceneStyle\":\"\\u001c清新\",\"theme\":{\"name\":\" 草地 \"},\"schedulePatch\":[{\"name\":\"签到\",\"time\":\"﻿\"}]}}\n```",
+    "adjust": {
+      "change": "改",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "浅蓝",
+        "theme": {
+          "name": "草地"
+        },
+        "sceneStyle": "\u001c清新"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "emoji_utf16_lengths",
+    "text": "```调整建议\n{\"change\":\"加点氛围🎉\",\"plan\":{\"visualTheme\":\"🎈🎈🎈🎈🎈🎈🎈🎈🎈🎈🎈🎈🎈\",\"sceneStyle\":\"🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉\",\"scheduleAdd\":[{\"name\":\"一二三四五六七八九十一二三四五六七八九🎉\",\"time\":\"15:00🎉\",\"duration\":\"15分钟\"}],\"sceneTags\":[\"🎈🎈🎈🎈🎈🎈🎈🎈\",\"🎈🎈🎈🎈🎈🎈🎈🎈🎈\"]}}\n```\n建议方向：🎉草地派对🎉|🎈自然|说明🎉\n建议方向：🎉🎉🎉草地派对🎉🎉🎉|🎈自然|说明\n建议方向：🎉🎉🎉草地野餐派对🎉🎉🎉|自然|说明",
+    "adjust": {
+      "change": "加点氛围🎉",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "scheduleAdd": [
+          {
+            "name": "一二三四五六七八九十一二三四五六七八九\ud83c",
+            "time": "15:00🎉",
+            "duration": "15分钟",
+            "note": ""
+          }
+        ],
+        "sceneTags": [
+          "🎈🎈🎈🎈🎈🎈🎈🎈"
+        ],
+        "sceneStyle": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉"
+      }
+    },
+    "directions": [
+      {
+        "id": "d1",
+        "name": "🎉草地派对🎉",
+        "style": "🎈自然",
+        "highlights": [],
+        "note": "说明🎉"
+      }
+    ]
+  },
+  {
+    "name": "json_unicode_escapes",
+    "text": "```调整建议\n{\"change\": \"\\u6539\\u914d\\u8272\", \"plan\": {\"visualTheme\": \"\\ud83c\\udf89\\u6d45\\u84dd\", \"sceneStyle\": \"\\ud83c\"}}\n```",
+    "adjust": {
+      "change": "改配色",
+      "affects": [],
+      "keep": [],
+      "pending": [],
+      "manualWarn": [],
+      "plan": {
+        "visualTheme": "🎉浅蓝",
+        "sceneStyle": "\ud83c"
+      }
+    },
+    "directions": []
+  },
+  {
+    "name": "directions_three_lines",
+    "text": "好的，按 20 人、一万以内来看，有三种轻松的方向：\n\n| 方向 | 体力 |\n| --- | --- |\n\n建议方向：茶歇轻互动|自在聊天|难度低，最省体力\n建议方向：桌面手作|安静动手|难度中，成品可带走\n建议方向：看展再小聚|自由漫游|难度中，需步行转场\n建议主题：草地合伙人",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "茶歇轻互动",
+        "style": "自在聊天",
+        "highlights": [],
+        "note": "难度低，最省体力"
+      },
+      {
+        "id": "d2",
+        "name": "桌面手作",
+        "style": "安静动手",
+        "highlights": [],
+        "note": "难度中，成品可带走"
+      },
+      {
+        "id": "d3",
+        "name": "看展再小聚",
+        "style": "自由漫游",
+        "highlights": [],
+        "note": "难度中，需步行转场"
+      }
+    ]
+  },
+  {
+    "name": "directions_five_fields",
+    "text": "建议方向：草地野餐交流会|自然轻松|低|友好|准备简单、预算友好\n建议方向: 城市漫步寻宝 | 探索户外 |中等难度|偏高| 路线踩点工作量较大 ",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "草地野餐交流会",
+        "style": "自然轻松",
+        "highlights": [],
+        "difficulty": "低",
+        "budgetLevel": "友好",
+        "note": "准备简单、预算友好"
+      },
+      {
+        "id": "d2",
+        "name": "城市漫步寻宝",
+        "style": "探索户外",
+        "highlights": [],
+        "difficulty": "中等难度",
+        "budgetLevel": "偏高",
+        "note": "路线踩点工作量较大"
+      }
+    ]
+  },
+  {
+    "name": "directions_incomplete_and_invalid",
+    "text": "建议方向：只有名称\n建议方向：名称|风格\n建议方向：一二三四五六七八九十一二三|风格|名字太长\n建议方向：名称|一二三四五六七八九|风格太长\n建议方向：长说明|风格|说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说说\n建议方向：引号说明|风格|他说\"好\"\n建议方向：四段|风格|难度|说明\n建议方向：全角｜风格|说明\n建议方向：难度太长|风格|一二三四五六七|中|说明",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "长说明",
+        "style": "风格",
+        "highlights": [],
+        "note": ""
+      },
+      {
+        "id": "d2",
+        "name": "引号说明",
+        "style": "风格",
+        "highlights": [],
+        "note": ""
+      },
+      {
+        "id": "d3",
+        "name": "四段",
+        "style": "风格",
+        "highlights": [],
+        "note": ""
+      },
+      {
+        "id": "d4",
+        "name": "难度太长",
+        "style": "风格",
+        "highlights": [],
+        "budgetLevel": "中",
+        "note": "说明"
+      }
+    ]
+  },
+  {
+    "name": "mixed_block_directions_theme",
+    "text": "我建议把茶歇提前，同时可以考虑下面两个方向：\n建议方向：轻松茶话会|温馨|适合小团队\n建议方向：户外徒步|活力|需要好天气\n建议主题：秋日小聚\n```调整建议\n{\"change\":\"把茶歇提前到 15:00\",\"affects\":[\"流程\"],\"keep\":[\"费用\"],\"pending\":[\"茶歇供应商是否能提前到场\"],\"manualWarn\":[],\"plan\":{\"schedulePatch\":[{\"name\":\"茶歇\",\"time\":\"15:00\"}],\"scheduleAdd\":[{\"name\":\"抽奖\",\"time\":\"15:30\",\"duration\":\"15 分钟\",\"note\":\"茶歇后\"}]}}\n```",
+    "sourceText": "加一个 15 分钟的抽奖环节放在茶歇后",
+    "adjust": {
+      "change": "把茶歇提前到 15:00",
+      "affects": [
+        "流程"
+      ],
+      "keep": [
+        "费用"
+      ],
+      "pending": [
+        "茶歇供应商是否能提前到场"
+      ],
+      "manualWarn": [],
+      "plan": {
+        "schedulePatch": [
+          {
+            "name": "茶歇",
+            "time": "15:00"
+          }
+        ],
+        "scheduleAdd": [
+          {
+            "name": "抽奖",
+            "time": "15:30",
+            "duration": "15 分钟",
+            "note": "茶歇后"
+          }
+        ]
+      },
+      "sourceText": "加一个 15 分钟的抽奖环节放在茶歇后"
+    },
+    "directions": [
+      {
+        "id": "d1",
+        "name": "轻松茶话会",
+        "style": "温馨",
+        "highlights": [],
+        "note": "适合小团队"
+      },
+      {
+        "id": "d2",
+        "name": "户外徒步",
+        "style": "活力",
+        "highlights": [],
+        "note": "需要好天气"
+      }
+    ]
+  },
+  {
+    "name": "chinese_list_fallback",
+    "text": "我们可以从这几个方向里挑：\n方向一：草地野餐 轻松自由，适合以交流为主的团队。\n方向二：协作挑战赛，把大家分成小组闯关，适合想要热闹氛围的伙伴\n方案3：城市漫步 探索户外 路线需要踩点\n方向一：草地野餐 重复出现\n选项四：桌游之夜 安静 适合内向\n方向4：手作工坊 用双手做点东西",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "草地野餐",
+        "style": "轻松自由",
+        "highlights": [],
+        "note": "适合以交流为主的团队"
+      },
+      {
+        "id": "d2",
+        "name": "协作挑战赛",
+        "style": "协作挑战赛",
+        "highlights": [],
+        "note": "适合想要热闹氛围的伙伴"
+      },
+      {
+        "id": "d3",
+        "name": "城市漫步",
+        "style": "探索户外",
+        "highlights": [],
+        "note": "探索户外 路线需要踩点"
+      },
+      {
+        "id": "d5",
+        "name": "桌游之夜",
+        "style": "安静",
+        "highlights": [],
+        "note": "安静 适合内向"
+      }
+    ]
+  },
+  {
+    "name": "chinese_list_after_invalid_protocol",
+    "text": "建议方向：一二三四五六七八九十一二三|风格|说明\n方向1：烧烤派对，热闹，适合周末\n方向2：🎉🎉🎉🎉🎉🎉🎉 说明文字",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "烧烤派对",
+        "style": "热闹",
+        "highlights": [],
+        "note": "热闹，适合周末"
+      },
+      {
+        "id": "d2",
+        "name": "🎉🎉🎉🎉🎉🎉",
+        "style": "🎉",
+        "highlights": [],
+        "note": "🎉 说明文字"
+      }
+    ]
+  },
+  {
+    "name": "chinese_list_edge_names",
+    "text": "方案一：A 短\n方案二：，开头是逗号\n方案三：一二三四五六七八九十一二三四五 很长的名字\n方向三:半角冒号 做手工 适合亲子家庭一起参加",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "一二三四五六七八九十一二",
+        "style": "三四五",
+        "highlights": [],
+        "note": "三四五 很长的名字"
+      },
+      {
+        "id": "d2",
+        "name": "半角冒号",
+        "style": "半角冒号",
+        "highlights": [],
+        "note": "适合亲子家庭一起参加"
+      }
+    ]
+  },
+  {
+    "name": "block_and_no_plan_key",
+    "text": "```调整建议\n{\"change\":\"只描述不给数据\",\"affects\":[\"流程\"]}\n```\n建议方向：茶话会|温馨|说明",
+    "adjust": null,
+    "directions": [
+      {
+        "id": "d1",
+        "name": "茶话会",
+        "style": "温馨",
+        "highlights": [],
+        "note": "说明"
+      }
+    ]
+  }
+]

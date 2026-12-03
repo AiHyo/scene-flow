@@ -1,7 +1,8 @@
 """AI co-planning: assemble the prompt server-side, call the model, validate the result.
 
-Chat streams through unchanged (OpenAI chunk format, protocol lines parsed by the
-frontend). The four generation modes return validated objects:
+Chat streams through unchanged (OpenAI chunk format); when the upstream finishes, one
+`sceneflow` event with the parsed adjustment card / direction cards is inserted before
+`[DONE]` (`app.ai.chat_events`). The four generation modes return validated objects:
 
   json_schema strict → Pydantic validation → on failure, one repair retry carrying the
   validation errors → still invalid → 502 `structured_output_invalid`.
@@ -19,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.assemble import ChatOptions, Mode, build_messages
+from app.ai.chat_events import stream_with_events
 from app.ai.prompts import PROMPT_VERSION, current
 from app.ai.providers import get_providers
 from app.ai.providers.base import LLMProvider
@@ -83,7 +85,7 @@ async def open_plan_chat(db: AsyncSession, user: Profile, project: dict[str, Any
         await set_task_state(row.id, status="failed", error=str(exc)[:500])
         raise
     await set_task_state(row.id, status="succeeded")
-    return stream
+    return stream_with_events(stream, user_text)
 
 
 async def generate(

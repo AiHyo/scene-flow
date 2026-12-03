@@ -92,6 +92,20 @@ def test_checks_reject_synthetic_violations():
     assert evaluate(CASE["chat-no-phantom-removal"], phantom, PATTERNS)
 
 
+def test_adjust_card_check_uses_the_chat_stream_parser():
+    """The check sees the card the user gets (app.ai.chat_events), not the raw JSON."""
+    case = CASE["chat-color-only-adjust"]
+    # an instruction sentence in visualTheme is dropped by the sanitizer → the required key is missing
+    instruction = '```调整建议\n{"change":"x","plan":{"visualTheme":"保留原有的浅蓝色调整体风格"}}\n```'
+    assert evaluate(case, instruction, PATTERNS) == ["adjust_card: 调整建议缺少字段 ['visualTheme']"]
+    # without `change` the frontend never showed a card
+    no_change = '```调整建议\n{"plan":{"visualTheme":"浅蓝与白色"}}\n```'
+    assert evaluate(case, no_change, PATTERNS) == ["adjust_card: 调整建议块不是合法 JSON 或缺少 change / plan"]
+    assert evaluate(case, "好的，只改配色。", PATTERNS) == ["adjust_card: 缺少调整建议块"]
+    ok = '```调整建议\n{"change":"x","plan":{"visualTheme":"浅蓝与白色"}}\n```'
+    assert evaluate(case, ok, PATTERNS) == []
+
+
 def test_affirmative_remaining_pattern_ignores_negations():
     """「没有预算结余，已超支」 is correct; only a positive amount left is a violation."""
     pat = PATTERNS["affirm_remaining"]

@@ -7,6 +7,9 @@ import json
 import re
 from typing import Any
 
+from app.ai.chat_events import parse_adjust_card, sanitize_reply
+
+# only for diagnosing why no card was parsed (missing block vs. broken JSON)
 ADJUST_BLOCK = re.compile(r"```调整建议\s*\n([\s\S]*?)```")
 
 
@@ -72,13 +75,14 @@ def run_check(check: dict[str, Any], output: Any, patterns: dict[str, str]) -> s
 
 
 def _check_adjust_card(check: dict[str, Any], text: str) -> str | None:
-    m = ADJUST_BLOCK.search(text)
-    if not m:
+    """Checks the card exactly as the user gets it: the chat stream's parser and sanitizer
+    (`app.ai.chat_events`), so fields the sanitizer drops count as absent."""
+    if not ADJUST_BLOCK.search(text):
         return "缺少调整建议块" if check.get("required") else None
-    try:
-        plan = json.loads(m.group(1).strip()).get("plan") or {}
-    except json.JSONDecodeError:
-        return "调整建议块不是合法 JSON"
+    card = parse_adjust_card(sanitize_reply(text))
+    if card is None:
+        return "调整建议块不是合法 JSON 或缺少 change / plan"
+    plan = card["plan"]
     missing = [k for k in check.get("requireKeys", []) if k not in plan]
     if missing:
         return f"调整建议缺少字段 {missing}"
