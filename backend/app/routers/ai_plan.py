@@ -60,7 +60,7 @@ class PlanModeIn(_In):
     nickname: str | None = Field(default=None, max_length=40)
 
 
-def _check_size(project: dict[str, Any]) -> None:
+def check_project_size(project: dict[str, Any]) -> None:
     if len(json.dumps(project, ensure_ascii=False).encode("utf-8")) > MAX_PROJECT_BYTES:
         raise PayloadTooLarge("项目数据过大")
 
@@ -72,7 +72,7 @@ async def plan_chat(
     db: AsyncSession = Depends(get_db),
 ) -> StreamingResponse:
     """AI 共策对话（SSE，OpenAI chunk 格式）"""
-    _check_size(body.project)
+    check_project_size(body.project)
     opts = ChatOptions(
         detail=body.detail,
         nickname=body.nickname,
@@ -97,5 +97,5 @@ async def plan_generate(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """结构化生成：方向 / 主题 / 完整方案 / 文案。返回 {mode, data, promptVersion}"""
-    _check_size(body.project)
+    check_project_size(body.project)
     return await plan.generate(db, user, mode, body.project, body.user_text, body.nickname)

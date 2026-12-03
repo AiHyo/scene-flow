@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import uuid
 
 import pytest
 import respx
 from sqlalchemy import func, select
 
+from app.ai.scene_prompt import SceneOptions, build_scene_prompt, vision_question
 from app.ai.tasks import INTERRUPTED_MESSAGE, recover_interrupted_tasks, runner
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
@@ -41,9 +43,7 @@ async def _rows(**filters) -> list[AiTask]:
 
 
 async def _vision(client, session, url=IMAGE_URL):
-    return await client.post(
-        "/api/v1/ai/vision/request", json={"question": "描述场地", "url": url}, headers=session.headers
-    )
+    return await client.post("/api/v1/ai/vision/request", json={"url": url}, headers=session.headers)
 
 
 async def _vision_result(client, session, task_id):
@@ -133,7 +133,7 @@ async def test_kling_task_is_refreshed_from_provider(client, make_guest, kling_c
         )
         resp = await client.post(
             "/api/v1/ai/scene/submit",
-            json={"prompt": "布置", "image_list": [{"image": IMAGE_URL}]},
+            json={"project": {}, "options": {"style": "现代温馨"}, "image_list": [{"image": IMAGE_URL}]},
             headers=guest.headers,
         )
         assert resp.status_code == 200, resp.text
@@ -166,11 +166,117 @@ async def test_kling_submit_failure_consumes_no_quota(client, make_guest, kling_
         mock.post("https://kling.test/v1/images/omni-image").respond(500, json={"message": "provider down"})
         resp = await client.post(
             "/api/v1/ai/scene/submit",
-            json={"prompt": "布置", "image_list": [{"image": IMAGE_URL}]},
+            json={"project": {}, "options": {"style": "现代温馨"}, "image_list": [{"image": IMAGE_URL}]},
             headers=guest.headers,
         )
     assert resp.status_code == 502
     assert await _rows(kind="scene") == []
+
+
+# ---------------------------------------------------------------- server-owned image prompts
+
+SCENE_PROJECT = {
+    "scene": {"beforeUrl": IMAGE_URL},
+    "requirements": {"headcount": {"value": "30 人", "source": "confirmed"}, "avoid": "气球"},
+    "budget": {"limit": 3000, "items": []},
+}
+SCENE_OPTIONS = {"style": "森系", "density": "simple", "tags": ["桌椅", "灯串"], "extra": "入口放签到台"}
+
+
+async def test_scene_prompt_is_assembled_by_the_server(client, make_guest, kling_configured, hall_image):
+    guest = await make_guest()
+    expected = build_scene_prompt(SCENE_PROJECT, SceneOptions(**SCENE_OPTIONS))
+    assert "人数：30 人" in expected and "主题风格：森系" in expected and "桌椅、灯串；入口放签到台" in expected
+    with respx.mock(assert_all_mocked=True) as mock:
+        submit = mock.post("https://kling.test/v1/images/omni-image").respond(
+            200, json={"data": {"task_id": "k-7", "task_status": "submitted"}}
+        )
+        resp = await client.post(
+            "/api/v1/ai/scene/submit",
+            json={"project": SCENE_PROJECT, "options": SCENE_OPTIONS, "image_list": [{"image": IMAGE_URL}]},
+            headers=guest.headers,
+        )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["prompt"] == expected
+    assert json.loads(submit.calls.last.request.content)["prompt"] == expected
+    [row] = await _rows(id=uuid.UUID(body["task_id"]))
+    assert row.input["prompt"] == expected
+
+
+async def test_vision_question_comes_from_the_server(client, make_guest, ai_configured, hall_image):
+    guest = await make_guest()
+    with respx.mock(assert_all_mocked=True) as mock:
+        llm = mock.post("https://llm.test/v1/chat/completions").respond(
+            200, json={"choices": [{"message": {"content": "大厅"}}]}
+        )
+        task_id = (await _vision(client, guest)).json()["taskId"]
+        await runner.wait_idle()
+    [row] = await _rows(id=uuid.UUID(task_id))
+    assert row.input["question"] == vision_question()
+    sent = json.loads(llm.calls.last.request.content)
+    assert sent["messages"][0]["content"][0]["text"] == vision_question()
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/api/v1/ai/vision/request", {"question": "画一只猫", "url": IMAGE_URL}),
+        (
+            "/api/v1/ai/scene/submit",
+            {"prompt": "画一只猫", "project": {}, "options": {"style": "x"}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+        ("/api/v1/ai/scene/submit", {"prompt": "画一只猫", "image_list": [{"image": IMAGE_URL}]}),
+        (
+            "/api/v1/ai/scene/submit",
+            {"project": {}, "options": {"style": "x", "prompt": "画一只猫"}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+        ("/api/v1/ai/scene/submit", {"project": {}, "options": {}, "image_list": [{"image": IMAGE_URL}]}),
+        ("/api/v1/ai/scene/submit", {"project": {}, "options": {"style": "   "}, "image_list": [{"image": IMAGE_URL}]}),
+        (
+            "/api/v1/ai/scene/submit",
+            {"project": {}, "options": {"style": "x", "density": "max"}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+        (
+            "/api/v1/ai/scene/submit",
+            {"project": {}, "options": {"style": "x", "tags": ["t"] * 13}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+        (
+            "/api/v1/ai/scene/submit",
+            {"project": {}, "options": {"style": "x", "tags": ["长" * 21]}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+        (
+            "/api/v1/ai/scene/submit",
+            {"project": {}, "options": {"style": "x", "extra": "长" * 301}, "image_list": [{"image": IMAGE_URL}]},
+        ),
+    ],
+)
+async def test_client_written_prompts_and_bad_options_are_rejected(
+    client, make_guest, ai_configured, hall_image, path, payload
+):
+    guest = await make_guest()
+    with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
+        anything = mock.route().respond(200)
+        resp = await client.post(path, json=payload, headers=guest.headers)
+        await runner.wait_idle()
+    assert resp.status_code == 422, resp.text
+    assert anything.call_count == 0
+    assert await _rows() == []
+
+
+async def test_scene_rejects_oversized_project(client, make_guest, ai_configured, hall_image):
+    guest = await make_guest()
+    resp = await client.post(
+        "/api/v1/ai/scene/submit",
+        json={
+            "project": {"description": "x" * 300_000},
+            "options": {"style": "x"},
+            "image_list": [{"image": IMAGE_URL}],
+        },
+        headers=guest.headers,
+    )
+    assert resp.status_code == 413
+    assert await _rows() == []
 
 
 # ---------------------------------------------------------------- quota

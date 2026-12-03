@@ -53,9 +53,7 @@ async def test_vision_rejects_foreign_refs_without_fetching(client, make_guest, 
     guest = await make_guest()
     with respx.mock(assert_all_mocked=True, assert_all_called=False) as mock:
         anything = mock.route().respond(200)
-        resp = await client.post(
-            "/api/v1/ai/vision/request", json={"question": "描述场地", "url": ref}, headers=guest.headers
-        )
+        resp = await client.post("/api/v1/ai/vision/request", json={"url": ref}, headers=guest.headers)
         await asyncio.sleep(0.05)  # give any (wrongly) spawned background task a chance to run
     assert resp.status_code == 400, resp.text
     assert anything.call_count == 0
@@ -68,7 +66,7 @@ async def test_scene_rejects_foreign_refs_without_fetching(client, make_guest, a
         anything = mock.route().respond(200)
         resp = await client.post(
             "/api/v1/ai/scene/submit",
-            json={"prompt": "布置", "image_list": [{"image": ref}]},
+            json={"project": {}, "options": {"style": "现代温馨"}, "image_list": [{"image": ref}]},
             headers=guest.headers,
         )
         await asyncio.sleep(0.05)
@@ -86,7 +84,7 @@ async def test_vision_reads_own_bucket_image_from_storage_not_http(client, make_
         )
         submitted = await client.post(
             "/api/v1/ai/vision/request",
-            json={"question": "描述场地", "url": "http://minio.test/media/venue/hall.png"},
+            json={"url": "http://minio.test/media/venue/hall.png"},
             headers=guest.headers,
         )
         assert submitted.status_code == 200, submitted.text
@@ -129,7 +127,7 @@ async def test_scene_generation_works_with_sample_venue(client, make_guest, ai_c
         edits = mock.post("https://llm.test/v1/images/edits").respond(200, json={"data": [{"b64_json": generated}]})
         submitted = await client.post(
             "/api/v1/ai/scene/submit",
-            json={"prompt": "草坪团建布置", "image_list": [{"image": sample_ref}]},
+            json={"project": {}, "options": {"style": "现代温馨"}, "image_list": [{"image": sample_ref}]},
             headers=guest.headers,
         )
         assert submitted.status_code == 200, submitted.text
@@ -155,7 +153,11 @@ async def test_scene_with_unseeded_sample_reports_failure(client, make_guest, ai
     with respx.mock(assert_all_mocked=True):
         submitted = await client.post(
             "/api/v1/ai/scene/submit",
-            json={"prompt": "布置", "image_list": [{"image": "/images/layout-reference/02-graduation-before.png"}]},
+            json={
+                "project": {},
+                "options": {"style": "现代温馨"},
+                "image_list": [{"image": "/images/layout-reference/02-graduation-before.png"}],
+            },
             headers=guest.headers,
         )
         task_id = submitted.json()["task_id"]

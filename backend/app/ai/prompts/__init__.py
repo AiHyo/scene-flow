@@ -76,3 +76,11 @@ PROMPT_VERSION, PROMPT_HASH = _read_version()
 @lru_cache(maxsize=1)
 def current() -> PromptSet:
     return PromptSet.load(PROMPTS_DIR)
+
+
+@lru_cache(maxsize=1)
+def image_templates() -> dict[str, dict[str, str]]:
+    """Vision question and scene-generation wording (`image.toml`). Deliberately not part
+    of `template_files()`, so it does not affect PROMPT_VERSION or the chat evaluation;
+    tests/test_scene_prompt_golden.py locks the scene assembly instead."""
+    return tomllib.loads((PROMPTS_DIR / "image.toml").read_text(encoding="utf-8"))

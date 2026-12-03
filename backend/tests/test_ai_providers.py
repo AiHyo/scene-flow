@@ -105,7 +105,7 @@ async def test_demo_vision_returns_labelled_example(client, make_guest, demo, st
     task_id = (
         await client.post(
             "/api/v1/ai/vision/request",
-            json={"question": "描述场地", "url": "http://minio.test/media/venue/hall.png"},
+            json={"url": "http://minio.test/media/venue/hall.png"},
             headers=guest.headers,
         )
     ).json()["taskId"]
@@ -117,7 +117,9 @@ async def test_demo_vision_returns_labelled_example(client, make_guest, demo, st
 
 async def _scene(client, guest, ref):
     sub = await client.post(
-        "/api/v1/ai/scene/submit", json={"prompt": "布置", "image_list": [{"image": ref}]}, headers=guest.headers
+        "/api/v1/ai/scene/submit",
+        json={"project": {}, "options": {"style": "现代温馨"}, "image_list": [{"image": ref}]},
+        headers=guest.headers,
     )
     assert sub.status_code == 200, sub.text
     await runner.wait_idle()
