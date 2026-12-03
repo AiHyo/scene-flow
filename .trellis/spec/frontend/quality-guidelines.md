@@ -64,6 +64,7 @@ Three layers, from cheapest to most realistic (task `11-24-frontend-perf-ux`):
 - **Pin current behaviour, then change it in a separate commit.** When splitting a file, tests assert what the code does today; a behaviour fix comes with its own regression case (example: 「能不能帮我出一张效果图」 was classified as a negation because of the 不 in 能不能).
 - **Locally, Playwright uses system Chrome** (`E2E_CHANNEL=chrome`); its bundled browsers are not installed.
 - **e2e scripts select buttons by visible text.** Changing button copy means updating `e2e/*.mjs` in the same commit (`grep -rn "<old text>" e2e/`).
+- **Demo mode cannot catch model-output → UI bugs.** Demo replies have no blank lines and use Arabic digits, and offline evals stop at the backend. After changing reply parsing, rendering or fact sync (`chatIntent`, `facts`, `factsMerge`, `useAssistantChat`, adjust cards), run the full flow against a **live** isolated stack: `docker compose -p sf-e2e --env-file <repo>/.env -f docker-compose.yml -f e2e/compose.e2e.yml up -d --build`, without `compose.demo.yml`. Check the stored project data, not just the page text. See [ai-output-and-facts.md](./ai-output-and-facts.md).
 
 ---
 

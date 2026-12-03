@@ -38,4 +38,5 @@ Custom hooks hold stateful logic extracted from pages and large components. Ther
 ## Common Mistakes
 
 - **Effect order changes when effects move into hooks.** Effects run in declaration order, so calling a hook first moves all its effects ahead of the page's own. This is fine only when the effects are independent; check pairs such as `dataRef` sync before the leave-page flush.
+- **Reading state right after `patch` in the same call.** `applySuppAndGen` wrote the supplement-dialog conditions, then called `doGenScheme`. That function still saw the pre-patch render's `data` and memo values, so the summary listed the city it had just written as pending, and the final `patch` wrote the old `budget.limit` back. Pass the just-written values in explicitly (`doGenScheme(…, latestConds)` → `cur = { ...data, ...latestConds }`) and read only through `cur` inside that call.
 - **Partial objects passed to a helper that returns all fields.** `syncColorWords` returns `undefined` for fields it did not receive; assigning its whole result wiped theme, scene and copies when the user restricted the scope. Only take the fields you passed in.
