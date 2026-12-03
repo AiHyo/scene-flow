@@ -91,3 +91,29 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 ### Status
 
 [OK] **Completed**
+
+
+## Session 4: AI 共策真实模型走查与前端修复
+<!-- trellis-session: v=2 fp=cdae48e9e4394447 -->
+
+**Date**: 2026-12-02
+**Task**: AI 共策真实模型走查与前端修复
+**Branch**: `worktree-chat-ui-live-fixes`
+
+### Summary
+
+用 CPA 真实模型模拟用户走查 AI 共策，发现 8 个前端问题；修复回复换行被压、预算/人数中文数字与动词句式抽取、入口页丢地区日期、对话修改已确认条件被挡、生图风格三处回退不一致导致旧要求误报、方案汇总读旧闭包、生成图重复转存。单测 65→184，demo E2E 13/13，真实模型复测 6/16→16/16，CI 绿。新增规范 frontend/ai-output-and-facts.md。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9d9a585` | chore(task): 规划 chat-ui-live-fixes（真实模型走查前端修复） |
+| `661d4b0` | fix(web): AI 回复保留换行；预算 / 人数中文数字与动词句式抽取；入口页与对话共用事实合并 |
+| `315b85a` | fix(web): 生图风格统一解析，消除「旧布置要求」误报；效果图不再前端重复转存 |
+| `6e2df34` | docs(spec): 模型输出到界面 / 数据的约定；真实模型走查要求；patch 后读旧闭包 |
+| `cea6a3a` | chore(task): chat-ui-live-fixes 验证记录与后续项 |
+
+### Status
+
+[OK] **Completed**
