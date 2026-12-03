@@ -9,7 +9,9 @@
 
 **Signature**: `sanitizeReply(text: string): string` in `src/services/chatIntent.ts`. It is the only cleanup applied before a reply is stored in `chatLog`.
 
-**Contract**: newlines are structure, not whitespace. Markdown tables and lists, paragraphs, the `建议方向：名称|风格|说明` protocol lines (parsed by `ai.parseSuggestedDirections`) and protocol-line hiding (`chatIntent.ts`) all work line by line.
+**Contract**: newlines are structure, not whitespace. Markdown tables and lists, paragraphs, the `建议方向：名称|风格|说明` protocol lines and protocol-line hiding (`chatIntent.ts`) all work line by line.
+
+The backend runs the same cleanup (`chat_events.sanitize_reply`, golden-tested against this function) before it parses cards, so a change here must be mirrored there (see § 1a).
 
 ```ts
 // Wrong: \s matches \n, so "para\n\n| table |" becomes "para | table |"
@@ -20,7 +22,26 @@ text.replace(/[ \t　]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g,
 
 Symptom when broken: the reply looks fine while streaming, then breaks the moment the stream ends. A paragraph gets swallowed into a table header, protocol lines show up in the bubble, and three suggested directions merge into one with shifted fields (for example `budgetLevel: "安静动手"`).
 
-**Test**: `__tests__/chatIntent.test.ts` uses paragraph + table + three protocol lines → 3 directions parsed with correct fields, and the protocol lines are hidden.
+**Test**: `__tests__/chatIntent.test.ts` uses paragraph + table + three protocol lines → lines preserved and hidden from display; the backend golden (`chat_events_cases.json`, case `directions_three_lines`) checks the 3 parsed directions.
+
+---
+
+## 1a. Adjustment card and direction cards come from the stream event
+
+Since task `12-03-chat-events` the **backend** parses the finished reply and sends `{"sceneflow": {adjust, directions}}` before `[DONE]` (contract: backend `ai-orchestration.md` § Chat events). The frontend does not parse cards from text any more.
+
+- `aiChat('chat', …)` returns `events: ChatEvents | null`; `toChatEvents` only guards the shape (drops an `adjust` without `change`/`plan`, directions without `id`/`name`/`style`).
+- `services/chatEvents.replyFromEvents(text, events, data)` builds the stored message: content (`stripAdjustBlock` only when there is a card), the pending `adjustCard` (`orig` snapshot + `scheduleNotes`), and directions. `useAssistantChat` only writes and toasts.
+- No event (stream aborted, no structured content) → no card, even if the text contains a 「调整建议」 block. Display still hides protocol lines and unfinished fences (`stripProtocolLines`).
+- Cards are persisted on the message (`adjustCard`), so old chat history is never re-parsed.
+
+## 1b. Schedule checks when an adjustment card is applied
+
+`services/adjustApply.applySchedulePlan(data, plan, retry)` is the single schedule computation for both the card preview (`adjustScheduleNotes`, at card creation) and the write (`computeAdjust`), so the card shows what will be written.
+
+- After remove → patch → add, `scheduleCheck.checkScheduleAfterAdjust(prev, next, target)` sorts by start time (stable; items without a readable time keep their relative order at the end) and returns notes for: a new item without a duration (「新增环节「X」时长待定」), a new item without a readable start time while other items have one (「…开始时间待定，暂排在流程末尾」, merged with the duration note when both are missing), a **new** adjacent overlap (times shown as parsed `HH:mm`) (pairs already overlapping before are not repeated), and a total above the explicit duration.
+- The target is `scheduleCheck.explicitDurationTarget(requirements.otherNeeds)`, the same extraction full-scheme generation uses (`fitSchemeDuration`). Nothing is compressed or re-timed here; that is scheme generation's job. Notes never block applying.
+- Notes go to `AdjustCard.scheduleNotes` and render in the 「尚需确认」 block together with `pending`. After apply they are replaced by the notes from the actual write (`AdjustResult.notes`, via `adjustApply.nextScheduleNotes`); on a retry of undone fields (card already `applied`) the new notes are merged with the earlier ones, because the earlier write is still in the schedule; `undefined` means the schedule was not processed this time, so the previous notes stay.
 
 ---
 

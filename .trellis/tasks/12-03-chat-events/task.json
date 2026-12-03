@@ -3,7 +3,7 @@
   "name": "chat-events",
   "title": "对话结构化事件与调整卡流程校验",
   "description": "调整卡 / 建议方向由后端解析校验后以 SSE 事件下发；应用调整时流程排序、时长缺失、重叠与总时长校验",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

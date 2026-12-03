@@ -27,6 +27,27 @@ From task `12-02-image-prompts-backend`. Until then the frontend built both prom
   - The project fields are not rejected because `otherNeeds` legitimately grows over a chat.
 - The scene snapshot leaves out `chatLog` / `ui` / `pendingConfirm`; long chats would otherwise hit 413.
 
+## Chat events (adjustment card, direction cards)
+
+From task `12-03-chat-events`. Until then the frontend parsed the reply text with regexes and the eval had its own cruder parser.
+
+- **Contract.** `POST /ai/plan/chat` stays `text/event-stream` with untouched OpenAI chunks. When the upstream reaches `data: [DONE]`, at most one extra frame is inserted right before it:
+
+  ```
+  data: {"sceneflow":{"adjust":{change,affects,keep,pending,manualWarn,plan,sourceText?}|null,"directions":[{id,name,style,highlights,difficulty?,budgetLevel?,note}]}}
+  ```
+
+  - `adjust` has the shape of the frontend `Omit<AdjustCard,'status'>`; `sourceText` is the request's `userText` (trimmed, omitted when empty), used for scope checks when the card is applied.
+  - Direction `id` is generated on the server (`uuid4().hex[:8]`).
+  - Not sent when both are empty, and **never** when the upstream fails or ends without `[DONE]` (no card from a truncated reply). A parser exception is logged and the event skipped; the text stream is unaffected.
+  - The wrapper (`stream_with_events`) re-chunks at line boundaries but forwards the upstream bytes unchanged. Only an incomplete trailing line is held; complete lines go out with the chunk that finished them (no added latency). Mock and real providers both go through `open_plan_chat`, so demo mode emits the same event.
+  - Above `MAX_BUFFERED` (1 MiB of pending line or accumulated text) it gives up on the event and degrades to plain passthrough, so a broken upstream cannot make it buffer without bound.
+  - Its `finally` closes the upstream iterator: Starlette does not `aclose` the body iterator on client disconnect, so without this the upstream HTTP response stayed open until GC.
+- **Parser.** `app/ai/chat_events.py` is a 1:1 port of the original TS (`sanitizeReply`, `parseAdjustCard` + `sanitizeAdjustPlan`, `parseSuggestedDirections` + `sanitizeDirection`, incl. the 「方向一：」 natural-list fallback). Locked by `tests/test_chat_events_golden.py`: 39 cases captured from the original TS at `c0e891a`.
+  - JavaScript semantics it reproduces: UTF-16 `length` / `slice` / regex counts (work happens on a surrogate-expanded string; a slice may leave a lone surrogate, which the SSE frame escapes as `\udXXX`), ECMAScript `\s` / `trim()` whitespace set, `JSON.parse` rejecting NaN/Infinity and reading numbers as doubles, `Number()` / `String()` / truthiness, JSON.stringify turning non-finite numbers into `null`.
+  - Changing a rule: change Python and the expected golden output together and say why in the test; the TS originals were deleted (only `sanitizeDirection` remains in the frontend for `/plan/directions`).
+- **Eval.** `evals/assertions.py::_check_adjust_card` checks the card as the user gets it (`sanitize_reply` + `parse_adjust_card`): keys the sanitizer drops count as missing. `ADJUST_BLOCK` there only distinguishes "no block" from "unparseable block".
+
 ## Changing prompts (user rule: CI never calls models)
 
 1. Edit the templates, assembly or `backend/evals/cases.json`.

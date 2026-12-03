@@ -14,7 +14,7 @@ Custom hooks hold stateful logic extracted from pages and large components. Ther
 | `useChatLog` | Append / patch chat messages, welcome message |
 | `useChatActions` | Scheme / theme / copies / scene generation triggers, module navigation, task logging |
 | `useChatWriteback` | Condition sync, draft apply, adjust-card write-back (wraps `services/adjustApply.computeAdjust`) |
-| `useAssistantChat` | AI partner conversation: send / respond / retry, streaming, scroll follow, auto-respond |
+| `useAssistantChat` | AI partner conversation: send / respond / retry, streaming, scroll follow, auto-respond. Cards come from the stream event via `services/chatEvents.replyFromEvents` |
 | `useAdjustCardAction` | Adjust card apply / skip / edit |
 | `usePanelWidth` | Resizable side panel width |
 | `usePlanGeneration` | PlanModule AI flows: directions / theme / full scheme / copies (`doGen*`, `try*`), shared confirm dialog state, supplement dialog + `applySuppAndGen`, pending-confirm restore, `*Signal` effects. Post-generation computation lives in `services/schemeResult.ts` |
@@ -28,7 +28,7 @@ Custom hooks hold stateful logic extracted from pages and large components. Ther
 ## Custom Hook Patterns
 
 - **One concern per hook**, returning an object of state and handlers. The page composes hooks; hooks don't call each other's internals.
-- **Pure parts go to `services/`.** A hook wraps them with `setState`, persistence and messages. Example: `computeAdjust(data, card)` returns `{ result }` (early exit) or `{ nextData, modules, failed, undoneFields }`; `useChatWriteback.applyAdjust` does the `setData` and `persist`.
+- **Pure parts go to `services/`.** A hook wraps them with `setState`, persistence and messages. Example: `computeAdjust(data, card)` returns `{ result }` (early exit) or `{ nextData, modules, failed, undoneFields, notes }`; `useChatWriteback.applyAdjust` does the `setData` and `persist`.
 - **Values read inside async code or timers are refs** (`dataRef`, `saveTimer`, `dirtyRef`, `adjustInFlightRef`). Pass the ref object across hooks.
 - **Hooks that take callbacks from props keep the prop names** (`onChatLogUpdate`, `onAdjust`) so call sites read the same as before extraction.
 
