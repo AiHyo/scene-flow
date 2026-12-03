@@ -11,11 +11,29 @@ export interface SceneGenOptions {
   extra?: string;
 }
 
+/** 未指定任何风格时的默认生图风格 */
+export const DEFAULT_SCENE_STYLE = '现代温馨';
+
+/**
+ * 生图风格唯一解析规则：生成请求、lastReq / genTask 快照与「要求已变化」比较共用。
+ * 顺序：本次显式指定 → 场景面板手选（scene.style）→ 需求风格 → 视觉主题 → 默认。
+ */
+export function resolveSceneStyle(data: ProjectData, override?: string): string {
+  const pick = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return (
+    pick(override) ||
+    pick(data.scene?.style) ||
+    pick(data.requirements?.style?.value) ||
+    pick(data.requirements?.visualTheme?.value) ||
+    DEFAULT_SCENE_STYLE
+  );
+}
+
 /** 统一根据当前项目条件、布置程度与标签构建布置生图 Prompt */
 export function buildScenePrompt(data: ProjectData, opts?: SceneGenOptions): string {
   const scene = data.scene ?? {};
   const visualTheme = (data.requirements?.visualTheme?.value as string) || '';
-  const styleVal = opts?.style || scene.style || (data.requirements?.style?.value as string) || '现代温馨';
+  const styleVal = resolveSceneStyle(data, opts?.style);
   const density = opts?.density || scene.density || 'medium';
   const tags = opts?.tags ?? scene.tags ?? [];
   const extra = opts?.extra ?? scene.extra ?? '';

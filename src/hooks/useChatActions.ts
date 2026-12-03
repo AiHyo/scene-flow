@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { ProjectPersistence } from '@/hooks/useProjectPersistence';
 import type { useChatLog } from '@/hooks/useChatLog';
-import { submitSceneGeneration } from '@/services/sceneGen';
+import { resolveSceneStyle, submitSceneGeneration } from '@/services/sceneGen';
 import type { ChatMessage, ProjectData, SceneState } from '@/types/types';
 
 type ModuleKey = 'plan' | 'scene' | 'budget';
@@ -123,7 +123,8 @@ export function useChatActions({
           status: 'querying',
           prompt,
           beforeUrl: data.scene.beforeUrl,
-          style: opts?.style || (data.requirements?.visualTheme?.value as string) || data.scene.style || '现代温馨',
+          /* 与生成请求、「要求已变化」比较同一解析规则（用户手选风格优先于视觉主题） */
+          style: resolveSceneStyle(data, opts?.style),
           tags: opts?.tags ?? data.scene.tags,
           density: opts?.density ?? data.scene.density ?? 'medium',
           extra: opts?.extra ?? data.scene.extra,

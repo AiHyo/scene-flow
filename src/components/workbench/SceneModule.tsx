@@ -32,7 +32,7 @@ import { sampleImg, VENUE_SAMPLES, type VenueSample } from '@/data/venueSamples'
 import { usePendingImage } from '@/hooks/usePendingImage';
 import { apiRequest } from '@/lib/apiClient';
 import { cn, imageExt } from '@/lib/utils';
-import { compressImage, uploadImage } from '@/services/api';
+import { resolveSceneStyle } from '@/services/sceneGen';
 import { normalizeTags } from '@/services/sceneTags';
 import { fromQuery } from '@/services/returnContext';
 import type { ProjectData, SceneState } from '@/types/types';
@@ -205,63 +205,6 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
   );
 
   /* ---------- 生成布置效果图（可灵） ---------- */
-  const buildPrompt = useCallback(() => {
-    const visualTheme = (data.requirements?.visualTheme?.value as string) || '';
-    const styleVal = (data.requirements?.style?.value as string) || style || '现代温馨';
-    /* 完整当前条件进入生成请求：已确认主题/风格/人数/地区/其他需求/明确排除（不只拿一句主题名） */
-    const r = data.requirements ?? {};
-    const condParts: string[] = [];
-    if (r.headcount?.value) condParts.push(`人数：${r.headcount.value}（桌椅与通道规模按此安排，不得堵门）`);
-    if (r.region?.value) condParts.push(`地区：${r.region.value}`);
-    if (r.budget?.value || data.budget?.limit != null)
-      condParts.push(`预算范围：${data.budget?.limit != null ? `${data.budget.limit} 元以内` : ((r.budget?.value as string) ?? '')}（布置强度按预算取轻量方案）`);
-    const otherNeeds = r.otherNeeds?.trim();
-    if (otherNeeds) condParts.push(`其他要求：${otherNeeds}`);
-    const avoid = r.avoid?.trim();
-    if (avoid) condParts.push(`明确排除：${avoid}（相关元素不得出现）`);
-    /* 可移动物料：已就绪物料优先复用 */
-    const readyMats = (data.materials ?? []).filter((m) => m.ready).map((m) => `${m.name}${m.qty ? `×${m.qty}` : ''}`);
-    if (readyMats.length > 0) condParts.push(`已有可复用物料：${readyMats.join('、')}（优先使用，不重复采购）`);
-    const themePart = visualTheme
-      ? `活动视觉主题：${visualTheme}，风格：${styleVal}（新增装饰与配色围绕该主题展开，不改变原有建筑结构）`
-      : `主题风格：${styleVal}`;
-    /* 结构保留约束：有原图时按参考图做局部装饰编辑并锁结构；无原图时明确为概念图 */
-    const hasBefore = !!scene.beforeUrl;
-    const structureRule = hasBefore
-      ? '图像编辑任务：<<<image_1>>> 是真实场地照片，以它为唯一底图做局部编辑，输出必须与<<<image_1>>>是同一个房间、同一场地、同一张照片。保持相机机位、视角、透视、焦距与画幅裁切完全一致，视平线和灭点不得偏移。墙体、地面、天花、门窗的位置形状数量样式、窗外景色、梁柱及全部固定装修一律原样保留，不得移动、增删、缩放、重建、改色或改变透视与自然光照方向。只允许在原有空地上添加或调整可移动软装物件（桌椅、背板、帷幔、花艺、灯光道具、展架等），新物件需符合原图透视与比例，不得遮挡门口与主要通道。画面中不得出现任何人物、动物；不要在图片中生成任何文字'
-      : '生成一张活动布置氛围概念图（无原始场地照片，仅为概念参考，不对应任何真实场地结构）';
-    /* 布置范围：用户明确提供的物料清单为主，未选元素不自动添加（含舞台/投影幕等暗示性默认） */
-    const extraText = extra.trim();
-    let scopeRule: string;
-    if (tags.length > 0 && extraText) {
-      scopeRule = `布置范围仅限以下物件与说明：${tags.join('、')}；${extraText}。除清单与说明明确提到的物件外，任何其他物件（包括舞台、投影幕、LED屏、背景板、展架等）一律不得添加`;
-    } else if (tags.length > 0) {
-      scopeRule = `布置范围仅限以下物件：${tags.join('、')}。除清单明确选中的物件外，任何其他物件（包括舞台、投影幕、LED屏、背景板、展架等）一律不得添加`;
-    } else if (extraText) {
-      scopeRule = `布置范围以补充说明为准：${extraText}。说明未提到的物件（包括舞台、投影幕、背景板等）一律不得添加`;
-    } else {
-      scopeRule =
-        '布置范围仅为少量轻量可移动装饰（气球、灯串、桌布等），不得添加舞台、投影幕、背景板等大型设施';
-    }
-    /* 布置程度：控制装饰密度与视觉层次；丰富不破预算、不改建筑结构 */
-    const densityPart =
-      density === 'simple'
-        ? '布置程度：简约档（轻量点缀，仅在关键局部保留简约可移动软装，大面积保留原空间通透开阔，不作大面积密集遮盖）'
-        : density === 'rich'
-          ? '布置程度：丰富档（高密度视觉层次与饱满装饰，点缀丰满；但严禁突破现有预算，优先调整已有物品摆位和组合，严禁改动任何固定墙体、门窗、立柱、机位或基础结构；需新增物料时按极高性价比安排）'
-          : '布置程度：适中档（标准活动氛围，主次分明，视觉饱满和谐）';
-
-    const parts = [
-      structureRule,
-      densityPart,
-      themePart,
-      condParts.length > 0 ? `当前条件：${condParts.join('；')}` : '',
-      scopeRule,
-      '装饰物件大小与空间比例可信，不遮挡门口与通道；不要在图片中生成任何文字',
-    ];
-    return parts.filter(Boolean).join('。');
-  }, [data.requirements, data.materials, data.budget, style, tags, extra, scene.beforeUrl, density]);
-
   /** 轮询生成任务（查询已提交任务，不重发请求）；结果/失败随项目写入 genTask，切页回来由恢复 effect 继续查询 */
   const startPolling = useCallback(
     (taskId: string, snap: NonNullable<SceneState['genTask']>) => {
@@ -283,11 +226,10 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
             if (timeoutRef.current) clearTimeout(timeoutRef.current);
             /* 空白/占位图兜底：上游 succeed 但返回不可渲染图（如 1px 透明占位或损坏文件）时，
              * 视为生图失败明确报错，绝不把空白图写入 afterUrl 冒充有效效果图 */
-            let originBlob: Blob;
             try {
               const checkRes = await fetch(q.images[0].url as string);
               if (!checkRes.ok) throw new Error(`HTTP ${checkRes.status}`);
-              originBlob = await checkRes.blob();
+              const originBlob = await checkRes.blob();
               const sizeOk = originBlob.size > 2048;
               let dimOk = true;
               try {
@@ -318,19 +260,9 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
               setGenerating(false);
               return;
             }
-            /* 上游临时 URL 会过期：先转存到项目存储，失败才降级用临时链接并明确提示 */
-            /* 复用上方校验时下载的图片数据，避免重复请求上游临时链接 */
-            let finalUrl = q.images[0].url as string;
-            try {
-              const f = new File([originBlob], `scene-effect-${Date.now()}.jpg`, {
-                type: originBlob.type || 'image/jpeg',
-              });
-              const processed = await compressImage(f, 1600);
-              finalUrl = await uploadImage(processed, 'venue');
-            } catch (e) {
-              console.warn('效果图转存失败，暂用上游临时链接', e);
-              toast.warning('效果图已生成；持久保存暂未完成，临时链接约 30 天内有效');
-            }
+            /* 后端（_store_generated）已把生成结果转存为本站对象存储 WebP，直接使用返回的存储 URL；
+             * 不再前端下载 → 压缩 → 再上传（多一份存储与一次有损压缩） */
+            const finalUrl = q.images[0].url as string;
             /* 结果与本次任务的要求快照绑定写入（用 ref 取当前 scene，不覆盖期间的新输入） */
             patchNowRef.current({
               scene: {
@@ -962,14 +894,17 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
         {(() => {
           if (!scene.afterUrl) return null;
           const lr = scene.lastReq;
-          const curStyle = (scene.style ?? '').trim();
+          /* 当前风格与生成快照走同一解析规则（resolveSceneStyle）：未手选风格时快照为回退值，
+           * 直接拿原始 scene.style（空串）比较会在刚生成后误报「要求已变化」 */
+          const curStyle = resolveSceneStyle(data);
           const curTags = normalizeTags(scene.tags).join('、'); /* 已保存要求为准，输入草稿不触发 */
-          const lrStyle = lr?.style ?? '';
+          const lrStyle = (lr?.style ?? '').trim();
           const lrTags = (lr?.tags ?? []).join('、');
           const lrExtra = (lr?.extra ?? '').trim();
           const curExtra = (scene.extra ?? '').trim();
           const reqChanged =
-            !!lr && (lrStyle !== curStyle || (lrTags !== '' && lrTags !== curTags) || (lrExtra !== '' && lrExtra !== curExtra));
+            !!lr &&
+            ((lrStyle !== '' && lrStyle !== curStyle) || (lrTags !== '' && lrTags !== curTags) || (lrExtra !== '' && lrExtra !== curExtra));
           if (!scene.stale && !reqChanged) return null;
           const curBrief = [curStyle ? `风格「${curStyle}」` : '', curTags ? `元素「${curTags}」` : ''].filter(Boolean).join('，');
           const oldReqBrief = [
