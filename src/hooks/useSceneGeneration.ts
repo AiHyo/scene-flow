@@ -252,7 +252,7 @@ export function useSceneGeneration({
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       const theme = (data.requirements?.visualTheme?.value as string) || data.theme?.name || '布置效果图';
-      a.download = `布置效果图-${theme.slice(0, 12)}-${new Date().toISOString().slice(0, 10)}${imageExt(blob.type)}`;
+      a.download = `布置效果图-${theme.slice(0, 12).replace(/[\\/:*?"<>|]/g, '-')}-${new Date().toISOString().slice(0, 10)}${imageExt(blob.type)}`;
       document.body.appendChild(a);
       a.click();
       a.remove();

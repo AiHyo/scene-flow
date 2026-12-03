@@ -159,7 +159,7 @@ export default function SceneModule({ data, patchNow, genSignal, onUploadAndChat
         uploadNote={venueUpload.uploadNote}
         setUploadNote={venueUpload.setUploadNote}
         venue={venueUpload.venue}
-        pickRef={venueUpload.pickRef}
+        openPicker={venueUpload.openPicker}
         getRootProps={venueUpload.getRootProps}
         getInputProps={venueUpload.getInputProps}
         isDragActive={venueUpload.isDragActive}

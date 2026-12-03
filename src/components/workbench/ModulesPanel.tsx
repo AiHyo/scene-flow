@@ -134,6 +134,8 @@ export default function ModulesPanel({
             data={data}
             patch={patch}
             getLatestData={getLatestData}
+            /* 选用对话中给过的主题建议（「就用第二个」）靠它解析；缺失时 resolveSelectedTheme 永远落空、改调模型 */
+            chatLog={data.chatLog}
             openSignal={reqSignal}
             reqEditSignal={reqEditSignal}
             copiesSignal={copiesSignal}

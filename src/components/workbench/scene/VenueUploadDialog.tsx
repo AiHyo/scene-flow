@@ -16,7 +16,7 @@ import type { SceneState } from '@/types/types';
 
 export type VenueUploadDialogProps = Pick<
   VenueUpload,
-  'uploadDialogOpen' | 'setUploadDialogOpen' | 'uploadNote' | 'setUploadNote' | 'venue' | 'pickRef' | 'getRootProps' | 'getInputProps' | 'isDragActive'
+  'uploadDialogOpen' | 'setUploadDialogOpen' | 'uploadNote' | 'setUploadNote' | 'venue' | 'openPicker' | 'getRootProps' | 'getInputProps' | 'isDragActive'
 > & {
   scene: SceneState;
   setScene: (p: Partial<SceneState>) => void;
@@ -37,7 +37,7 @@ export default function VenueUploadDialog({
   uploadNote,
   setUploadNote,
   venue,
-  pickRef,
+  openPicker,
   getRootProps,
   getInputProps,
   isDragActive,
@@ -78,11 +78,13 @@ export default function VenueUploadDialog({
                     variant="outline"
                     size="sm"
                     className="mt-2 h-7 px-2 text-xs"
-                    onClick={() => pickRef.current?.click()}
+                    onClick={openPicker}
                     disabled={venue.busy}
                   >
                     重新选择
                   </Button>
+                  {/* open() 需要已挂载的 input：有照片时拖放区不渲染，这里补一个隐藏的 */}
+                  <input {...getInputProps()} />
                 </div>
               </div>
             ) : (

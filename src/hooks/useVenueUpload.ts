@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { toast } from 'sonner';
 import type { VenueSample } from '@/data/venueSamples';
@@ -21,7 +21,6 @@ export function useVenueUpload({ scene, setScene, generating }: VenueUploadParam
 
   /* ---------- 上传场地照片（统一四态状态机：失败保留文件可重试，成功才绑定场地） ---------- */
   const venue = usePendingImage('venue');
-  const pickRef = useRef<HTMLInputElement>(null);
 
   const onDrop = useCallback(
     (files: File[]) => {
@@ -43,7 +42,7 @@ export function useVenueUpload({ scene, setScene, generating }: VenueUploadParam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [venue.img?.status, venue.img?.url]);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+  const { getRootProps, getInputProps, isDragActive, open: openPicker } = useDropzone({
     onDrop,
     accept: { 'image/*': ['.jpeg', '.jpg', '.png', '.webp'] },
     maxFiles: 1,
@@ -81,7 +80,8 @@ export function useVenueUpload({ scene, setScene, generating }: VenueUploadParam
     uploadNote,
     setUploadNote,
     venue,
-    pickRef,
+    /* 已有照片时的「重新选择」：调用 dropzone 自带 open()（原 pickRef 从未绑定任何 input，按钮无效） */
+    openPicker,
     getRootProps,
     getInputProps,
     isDragActive,

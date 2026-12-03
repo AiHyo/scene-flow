@@ -56,6 +56,7 @@ export default function SceneOptionsForm({
 }: SceneOptionsFormProps) {
   return (
     <CollapsibleSection
+      id="scene-req-anchor"
       sectionKey="reqs"
       title="布置要求"
       summary={`${tags.length} 个布置项`}
