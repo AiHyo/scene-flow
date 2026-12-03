@@ -1,7 +1,7 @@
 """The backend scene prompt must reproduce the original frontend byte for byte.
 
 `golden/scene_prompt_cases.json` was captured by running the ORIGINAL TypeScript
-`buildScenePrompt` (src/services/sceneGen.ts at commit b4a1534) under vitest. Each case
+`buildScenePrompt` (src/services/sceneGen.ts at commit e8a5893) under vitest. Each case
 holds the project snapshot, the options the frontend now sends (`style` already resolved
 by `resolveSceneStyle`; density / tags / extra after the frontend's fallbacks) and the
 prompt the original produced. Every case has a venue photo: the "no photo" concept-art

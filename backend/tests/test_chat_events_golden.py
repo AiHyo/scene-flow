@@ -2,7 +2,7 @@
 
 `golden/chat_events_cases.json` was captured by running the ORIGINAL TypeScript
 (`sanitizeReply` from src/services/chatIntent.ts, then `parseAdjustCard` and
-`parseSuggestedDirections` from src/services/ai.ts, at commit c0e891a) under vitest.
+`parseSuggestedDirections` from src/services/ai.ts, at commit b64562e) under vitest.
 Each case holds the raw reply text, the user's message (`sourceText`) and both outputs;
 direction ids came from a counter (`d1`, `d2`, …), so the Python side uses the same.
 JSON numbers are loaded as doubles on both sides, as in JavaScript.

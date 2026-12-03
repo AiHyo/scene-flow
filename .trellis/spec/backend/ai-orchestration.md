@@ -20,7 +20,7 @@ From task `12-02-image-prompts-backend`. Until then the frontend built both prom
   - `options.style` arrives already resolved: the frontend `resolveSceneStyle` also drives the "requirements changed" banner, so the rule is not duplicated in Python.
 - **Wording lives in `app/ai/prompts/image.toml`. Assembly lives in `app/ai/scene_prompt.py`** (`build_scene_prompt`, `vision_question`).
   - `image.toml` is deliberately **not** in `template_files()`, so editing it does not change the chat `PROMPT_VERSION` and does not require a chat live eval.
-  - It is locked instead by `tests/test_scene_prompt_golden.py`: 26 cases captured from the original TS at `b4a1534`.
+  - It is locked instead by `tests/test_scene_prompt_golden.py`: 26 cases captured from the original TS at `e8a5893`.
   - Wording changes still need a real image run against CPA (user rule), not just the golden test.
 - **Project values are clipped while the prompt is built**, while `options` is length-validated with 422.
   - Limits: 100 characters for headcount, region, budget, visual theme and material name/qty; 300 for `otherNeeds` / `avoid`; at most 30 ready materials.
@@ -44,7 +44,7 @@ From task `12-03-chat-events`. Until then the frontend parsed the reply text wit
   - The wrapper (`stream_with_events`) re-chunks at line boundaries but forwards the upstream bytes unchanged. Only an incomplete trailing line is held; complete lines go out with the chunk that finished them (no added latency). Mock and real providers both go through `open_plan_chat`, so demo mode emits the same event.
   - Above `MAX_BUFFERED` (1 MiB of pending line or accumulated text) it gives up on the event and degrades to plain passthrough, so a broken upstream cannot make it buffer without bound.
   - Its `finally` closes the upstream iterator: Starlette does not `aclose` the body iterator on client disconnect, so without this the upstream HTTP response stayed open until GC.
-- **Parser.** `app/ai/chat_events.py` is a 1:1 port of the original TS (`sanitizeReply`, `parseAdjustCard` + `sanitizeAdjustPlan`, `parseSuggestedDirections` + `sanitizeDirection`, incl. the 「方向一：」 natural-list fallback). Locked by `tests/test_chat_events_golden.py`: 39 cases captured from the original TS at `c0e891a`.
+- **Parser.** `app/ai/chat_events.py` is a 1:1 port of the original TS (`sanitizeReply`, `parseAdjustCard` + `sanitizeAdjustPlan`, `parseSuggestedDirections` + `sanitizeDirection`, incl. the 「方向一：」 natural-list fallback). Locked by `tests/test_chat_events_golden.py`: 39 cases captured from the original TS at `b64562e`.
   - JavaScript semantics it reproduces: UTF-16 `length` / `slice` / regex counts (work happens on a surrogate-expanded string; a slice may leave a lone surrogate, which the SSE frame escapes as `\udXXX`), ECMAScript `\s` / `trim()` whitespace set, `JSON.parse` rejecting NaN/Infinity and reading numbers as doubles, `Number()` / `String()` / truthiness, JSON.stringify turning non-finite numbers into `null`.
   - Changing a rule: change Python and the expected golden output together and say why in the test; the TS originals were deleted (only `sanitizeDirection` remains in the frontend for `/plan/directions`).
 - **Eval.** `evals/assertions.py::_check_adjust_card` checks the card as the user gets it (`sanitize_reply` + `parse_adjust_card`): keys the sanitizer drops count as missing. `ADJUST_BLOCK` there only distinguishes "no block" from "unparseable block".

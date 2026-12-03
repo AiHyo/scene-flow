@@ -22,11 +22,11 @@
 
 | Hash | Message |
 |------|---------|
-| `b7db469` | chore: 清理脚手架残留（包名、无关 lint 规则、过期任务归档） |
-| `54a2fa9` | chore: 删除已提交的备份文件并忽略备份与本地会话目录 |
-| `f1a5259` | chore: 精简依赖、同步锁文件并修复 lint 脚本在本机不可用的问题 |
-| `aa9a0d6` | fix: 合作伙伴商品图本地化，移除第三方 CDN 外链与来源不明图片 |
-| `e43ae93` | docs: 新增 MIT 许可、前端 CI 与重写 README |
+| `2a95907` | chore: 清理脚手架残留（包名、无关 lint 规则、过期任务归档） |
+| `990da6d` | chore: 删除已提交的备份文件并忽略备份与本地会话目录 |
+| `8227ff8` | chore: 精简依赖、同步锁文件并修复 lint 脚本在本机不可用的问题 |
+| `880eeb2` | fix: 合作伙伴商品图本地化，移除第三方 CDN 外链与来源不明图片 |
+| `9026c37` | docs: 新增 MIT 许可、前端 CI 与重写 README |
 
 ### Status
 
@@ -48,15 +48,15 @@ ruff 与真实 Postgres 测试基座（81 测试）+ 后端 CI；AppError 统一
 
 | Hash | Message |
 |------|---------|
-| `6ffa662` | style(backend): 引入 ruff 并统一格式与现代类型注解 |
-| `4f30a40` | test(backend): 搭建真实 Postgres 测试基座与后端 CI |
-| `e3a3eae` | feat(backend): 领域异常、请求 ID 日志、共享 HTTP 客户端与安全配置默认值 |
-| `c33d0ee` | fix(security): 修复 SSRF、样例场地生图失效并加固图片上传 |
-| `a306456` | feat(backend): AI 任务持久化、重启恢复与基于用量账本的限流 |
-| `7cb40dc` | fix(security): 访客项目迁移改为凭证证明所有权，修复越权转移 |
-| `3174327` | feat: 项目乐观锁与多窗口冲突弹窗，修复前端 Docker 构建忽略锁文件 |
-| `f493373` | docs: 后端工程要点、测试与端到端运行说明，新增后端规范 |
-| `faced2f` | ci: 所有分支推送均运行 CI，合并前即可验证 |
+| `ed622ab` | style(backend): 引入 ruff 并统一格式与现代类型注解 |
+| `58a4c8b` | test(backend): 搭建真实 Postgres 测试基座与后端 CI |
+| `40e4ced` | feat(backend): 领域异常、请求 ID 日志、共享 HTTP 客户端与安全配置默认值 |
+| `b6b0586` | fix(security): 修复 SSRF、样例场地生图失效并加固图片上传 |
+| `64affe6` | feat(backend): AI 任务持久化、重启恢复与基于用量账本的限流 |
+| `8969c7c` | fix(security): 访客项目迁移改为凭证证明所有权，修复越权转移 |
+| `e9c1782` | feat: 项目乐观锁与多窗口冲突弹窗，修复前端 Docker 构建忽略锁文件 |
+| `f8b2533` | docs: 后端工程要点、测试与端到端运行说明，新增后端规范 |
+| `17c4f35` | ci: 所有分支推送均运行 CI，合并前即可验证 |
 
 ### Status
 
@@ -78,15 +78,15 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 
 | Hash | Message |
 |------|---------|
-| `73e0428` | feat(ai): Provider 抽象与演示模式基座，测试不再读取本机 .env |
-| `81e50ce` | feat(ai): 提示词组装逻辑移植到后端，golden 测试证明与原前端逐字一致 |
-| `e2bdd93` | fix: 流程结束时间跨过午夜时正确标记为跨日 |
-| `0df9a98` | refactor(ai): 系统提示词规则连续编号，并以测试约束版本与无损 |
-| `26d1f32` | feat(ai): 共策接口由后端组装提示词，结构化输出加校验与一次修复重试 |
-| `8304e5e` | feat: 前端切换到后端共策接口，删除前端提示词与旧透传接口 |
-| `588dfba` | feat(ai): 演示模式可完整走通共策流程，并以无密钥端到端测试验证 |
-| `20355b8` | feat(ai): 提示词离线评测——真实模型录制、CI 回放，提示词改动必须实测 |
-| `fe5be6e` | docs: AI 编排工程要点、演示模式与提示词修改流程，新增 AI 编排规范 |
+| `aacf8c9` | feat(ai): Provider 抽象与演示模式基座，测试不再读取本机 .env |
+| `094349b` | feat(ai): 提示词组装逻辑移植到后端，golden 测试证明与原前端逐字一致 |
+| `0e1c172` | fix: 流程结束时间跨过午夜时正确标记为跨日 |
+| `a465891` | refactor(ai): 系统提示词规则连续编号，并以测试约束版本与无损 |
+| `b478511` | feat(ai): 共策接口由后端组装提示词，结构化输出加校验与一次修复重试 |
+| `fb1bd29` | feat: 前端切换到后端共策接口，删除前端提示词与旧透传接口 |
+| `da5f18f` | feat(ai): 演示模式可完整走通共策流程，并以无密钥端到端测试验证 |
+| `37f6a58` | feat(ai): 提示词离线评测——真实模型录制、CI 回放，提示词改动必须实测 |
+| `7dc3f03` | docs: AI 编排工程要点、演示模式与提示词修改流程，新增 AI 编排规范 |
 
 ### Status
 
@@ -108,11 +108,11 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 
 | Hash | Message |
 |------|---------|
-| `9d9a585` | chore(task): 规划 chat-ui-live-fixes（真实模型走查前端修复） |
-| `661d4b0` | fix(web): AI 回复保留换行；预算 / 人数中文数字与动词句式抽取；入口页与对话共用事实合并 |
-| `315b85a` | fix(web): 生图风格统一解析，消除「旧布置要求」误报；效果图不再前端重复转存 |
-| `6e2df34` | docs(spec): 模型输出到界面 / 数据的约定；真实模型走查要求；patch 后读旧闭包 |
-| `cea6a3a` | chore(task): chat-ui-live-fixes 验证记录与后续项 |
+| `c10249c` | chore(task): 规划 chat-ui-live-fixes（真实模型走查前端修复） |
+| `775b0fe` | fix(web): AI 回复保留换行；预算 / 人数中文数字与动词句式抽取；入口页与对话共用事实合并 |
+| `1618d0c` | fix(web): 生图风格统一解析，消除「旧布置要求」误报；效果图不再前端重复转存 |
+| `4568af8` | docs(spec): 模型输出到界面 / 数据的约定；真实模型走查要求；patch 后读旧闭包 |
+| `27f4dd2` | chore(task): chat-ui-live-fixes 验证记录与后续项 |
 
 ### Status
 
@@ -134,11 +134,11 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 
 | Hash | Message |
 |------|---------|
-| `b4a1534` | chore(task): 规划 image-prompts-backend（识图 / 生图提示词迁到后端） |
-| `d90e1ce` | feat(ai): 识图问题与布置生图提示词由后端组装，客户端只发数据 |
-| `4e22502` | refactor(web): 删除前端生图提示词与识图问题，改发结构化选项 |
-| `116eb73` | docs: 提示词归后端覆盖识图与生图；规范记录图像链路契约 |
-| `6f21540` | chore(task): image-prompts-backend 验证记录 |
+| `e8a5893` | chore(task): 规划 image-prompts-backend（识图 / 生图提示词迁到后端） |
+| `ab255d6` | feat(ai): 识图问题与布置生图提示词由后端组装，客户端只发数据 |
+| `302e04c` | refactor(web): 删除前端生图提示词与识图问题，改发结构化选项 |
+| `4af97aa` | docs: 提示词归后端覆盖识图与生图；规范记录图像链路契约 |
+| `b34c7e3` | chore(task): image-prompts-backend 验证记录 |
 
 ### Status
 
@@ -160,10 +160,10 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 
 | Hash | Message |
 |------|---------|
-| `da6b2e5` | chore(task): 规划 auth-rate-limit（登录 / 注册 / 访客会话限流） |
-| `cec7e4a` | feat(auth): 登录 / 注册 / 新建访客按 IP 与邮箱限流 |
-| `f2bb74d` | docs: 工程要点补认证限流；规范记录限流原语与客户端 IP 信任规则 |
-| `04c8a4c` | chore(task): auth-rate-limit 验证记录 |
+| `808144d` | chore(task): 规划 auth-rate-limit（登录 / 注册 / 访客会话限流） |
+| `db32d07` | feat(auth): 登录 / 注册 / 新建访客按 IP 与邮箱限流 |
+| `c330405` | docs: 工程要点补认证限流；规范记录限流原语与客户端 IP 信任规则 |
+| `820db5f` | chore(task): auth-rate-limit 验证记录 |
 
 ### Status
 
@@ -185,8 +185,8 @@ doGenScheme 返回后改读持久化层 getLatestData()，不再用生成开始�
 
 | Hash | Message |
 |------|---------|
-| `2ac57a5` | fix(web): 方案生成返回后读最新项目状态，不再覆盖期间手改的预算上限 |
-| `8cb2b02` | chore(task): scheme-stale-limit PRD 与验证记录 |
+| `7e46b4c` | fix(web): 方案生成返回后读最新项目状态，不再覆盖期间手改的预算上限 |
+| `aee8440` | chore(task): scheme-stale-limit PRD 与验证记录 |
 
 ### Status
 
@@ -208,10 +208,10 @@ doGenScheme 返回后改读持久化层 getLatestData()，不再用生成开始�
 
 | Hash | Message |
 |------|---------|
-| `6e2b3f2` | fix(web): 参考估价不当硬上限、对话 0 元预算可抽取、合作商品名不写死人数 |
-| `d04673d` | feat(ops): Docker 栈可配置 AI 配额与认证限流 |
-| `c31b8ab` | ci: 无密钥演示栈端到端测试进入 CI |
-| `76089f6` | test(e2e): 修复 demo-flow 的响应监听竞态与文案检查空等 |
+| `e574226` | fix(web): 参考估价不当硬上限、对话 0 元预算可抽取、合作商品名不写死人数 |
+| `4509467` | feat(ops): Docker 栈可配置 AI 配额与认证限流 |
+| `00f5318` | ci: 无密钥演示栈端到端测试进入 CI |
+| `42cc8ce` | test(e2e): 修复 demo-flow 的响应监听竞态与文案检查空等 |
 
 ### Status
 
@@ -233,8 +233,8 @@ PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块�
 
 | Hash | Message |
 |------|---------|
-| `32bfefe` | chore(task): 规划 split-modules（拆分 PlanModule 与 SceneModule） |
-| `45f777a` | refactor(web): 拆分 PlanModule 与 SceneModule（搬移不改写） |
+| `a4d5653` | chore(task): 规划 split-modules（拆分 PlanModule 与 SceneModule） |
+| `54bf0a7` | refactor(web): 拆分 PlanModule 与 SceneModule（搬移不改写） |
 
 ### Status
 
@@ -256,10 +256,10 @@ PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块�
 
 | Hash | Message |
 |------|---------|
-| `c0e891a` | chore(task): 规划 chat-events（对话结构化事件与调整卡流程校验） |
-| `530d75d` | feat(ai): 对话回复由后端解析调整卡与建议方向，以 SSE 事件下发 |
-| `78ea8b3` | feat(web): 以后端事件生成调整卡与方向卡；应用调整时校验流程 |
-| `0d8c4c6` | docs: 规范记录对话事件契约与流程校验；README 更新解析归属 |
+| `b64562e` | chore(task): 规划 chat-events（对话结构化事件与调整卡流程校验） |
+| `7f6e0d0` | feat(ai): 对话回复由后端解析调整卡与建议方向，以 SSE 事件下发 |
+| `74748bd` | feat(web): 以后端事件生成调整卡与方向卡；应用调整时校验流程 |
+| `34791a7` | docs: 规范记录对话事件契约与流程校验；README 更新解析归属 |
 
 ### Status
 
@@ -281,8 +281,8 @@ PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块�
 
 | Hash | Message |
 |------|---------|
-| `668b831` | fix(ai): 新增环节必须带时长并消除重叠；方案实况补上环节时长 |
-| `2669656` | docs: 规范记录方案实况须含推理所需字段；README 评测与测试计数 |
+| `a33bbb1` | fix(ai): 新增环节必须带时长并消除重叠；方案实况补上环节时长 |
+| `5410088` | docs: 规范记录方案实况须含推理所需字段；README 评测与测试计数 |
 
 ### Status
 

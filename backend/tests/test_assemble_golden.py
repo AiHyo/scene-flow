@@ -1,7 +1,7 @@
 """The Python prompt assembly must reproduce the original frontend byte for byte.
 
 `golden/assembly_cases.json` was captured by running the ORIGINAL TypeScript `aiChat`
-(src/services/ai.ts at commit 9399215) under vitest with the network layer mocked, for
+(src/services/ai.ts at commit d6402f6) under vitest with the network layer mocked, for
 45 combinations of project state, mode and options. `golden/legacy_prompts/` holds that
 version's prompt wording verbatim. Loading the legacy wording and comparing whole
 message arrays proves the assembly *logic* is unchanged, independent of later edits to

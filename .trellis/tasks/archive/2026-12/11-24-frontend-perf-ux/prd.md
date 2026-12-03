@@ -7,7 +7,7 @@
 
 把两个巨型组件拆到可读、可讲解的规模，行为不变；修正截图审查中发现的 UI 细节。
 
-## Baseline（2026-12-01，`main` = `90ba025`）
+## Baseline（2026-12-01，`main` = `2e8ca27`）
 
 - `src/pages/Workbench.tsx` 1923 行：28 useState / 15 useEffect / 31 useCallback / 17 useRef。
 - `src/components/workbench/AiAssistant.tsx` 1709 行：14 useState / 5 useEffect / 11 useRef，文件内含 `DraftCardView` / `AdjustCardView` 两个子组件。

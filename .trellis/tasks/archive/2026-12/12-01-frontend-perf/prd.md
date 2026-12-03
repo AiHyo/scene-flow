@@ -6,7 +6,7 @@
 
 首屏只加载当前页面需要的 JS、CSS 和图片，让面试官打开首页和场景布置页时不必先下载 1.2 MB 的 JS 和 791 KB 的 CSS。
 
-## Baseline（2026-12-01，`main` = `b140d79`，`pnpm build` 实测）
+## Baseline（2026-12-01，`main` = `a1d7ba2`，`pnpm build` 实测）
 
 | 指标 | 数值 |
 |---|---|

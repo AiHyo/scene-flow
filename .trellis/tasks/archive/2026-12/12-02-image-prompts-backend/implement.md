@@ -12,7 +12,7 @@
 ## 验证记录（2026-12-02）
 
 - 前端单测 187、`pnpm lint` SUCCESS、`pnpm build` 通过；后端 ruff 通过、pytest 282（含 26 条 golden、10 条拒收客户端提示词 / 越界选项、项目字段截断、JS 假值语义）。
-- golden 截获于 `b4a1534`（改动前），Python 组装逐字一致。
+- golden 截获于 `e8a5893`（改动前），Python 组装逐字一致。
 - `trellis-check`：补项目字段截断（原仅 256 KB 总量限制，可在 `requirements.avoid` 塞整段替换提示词）；主会话补纯空白 `style` → 422。
 - 无密钥 `pnpm e2e:demo`：13 / 13。
 - 真实模型（CPA，隔离 live 栈）：
