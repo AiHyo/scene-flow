@@ -168,3 +168,26 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 ### Status
 
 [OK] **Completed**
+
+
+## Session 7: 方案生成期间手改的预算上限被覆盖
+<!-- trellis-session: v=2 fp=72e9d7ef442b9493 -->
+
+**Date**: 2026-12-03
+**Task**: 方案生成期间手改的预算上限被覆盖
+**Branch**: `worktree-scheme-stale-limit`
+
+### Summary
+
+doGenScheme 返回后改读持久化层 getLatestData()，不再用生成开始时的快照写回预算上限与计算待确认；PlanModule 自身 ref 不可用（Tabs 卸载）。demo 栈复现脚本修复前 4/6、修复后 6/6；demo E2E 13/13。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2ac57a5` | fix(web): 方案生成返回后读最新项目状态，不再覆盖期间手改的预算上限 |
+| `8cb2b02` | chore(task): scheme-stale-limit PRD 与验证记录 |
+
+### Status
+
+[OK] **Completed**
