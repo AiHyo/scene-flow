@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { classifyAiError, aiChat, sanitizeDirection } from '@/services/ai';
 import { knownTotal, unpricedItems } from '@/services/budgetMath';
 import { genId } from '@/services/api';
+import { missingConditions, parseBudgetLimit } from '@/services/factsMerge';
 import { ensureIds } from '@/services/normalize';
 import type { BudgetItem, Direction, ProjectData, ProjectRequirements, ReqSource, ScheduleItem } from '@/types/types';
 import { fitScheduleDur, parseDurToMin, scheduleRange, syncCopiesTimes } from '@/services/scheduleCheck';
@@ -315,8 +316,16 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
   }, [themeSignal]);
 
   /* ---------- 生成：完整方案 ---------- */
-  const doGenScheme = async (selected: NonNullable<ReturnType<typeof directions.find>>, suppText?: string, viaChat = false) => {
+  /** latestConds：调用方刚写入、本次渲染闭包里还看不到的最新条件（补条件弹窗），缺省用当前 data。
+   * 不叫 fresh：组件已有同名 prop（新内容红点），避免遮蔽 */
+  const doGenScheme = async (
+    selected: NonNullable<ReturnType<typeof directions.find>>,
+    suppText?: string,
+    viaChat = false,
+    latestConds?: Pick<ProjectData, 'requirements' | 'budget'>
+  ) => {
     if (taskLocked || genLoading) return;
+    const cur: ProjectData = latestConds ? { ...data, ...latestConds } : data;
     setGenLoading('scheme');
     onTaskBegin?.(`AI 正在按「${selected.name}」整理完整方案…`);
     /* 按钮即对话：按钮触发时用户请求先入会话流；对话分发触发时用户原文已在会话中，
@@ -331,7 +340,7 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
       `正在按「${selected.name}」方向整理完整方案：主题、流程、预算、物料、任务与文案都会生成，约需 1–2 分钟；完成后更新到对应模块，可在这里继续讨论调整。`
     );
     try {
-      const { json } = await aiChat('scheme', data, `已选定方向：「${selected.name}」（${selected.style}）`, () => undefined);
+      const { json } = await aiChat('scheme', cur, `已选定方向：「${selected.name}」（${selected.style}）`, () => undefined);
       const parsed = json as
         | {
             theme?: ProjectData['theme'];
@@ -348,7 +357,7 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
         /* 时长硬约束程序化校验（提交前，非仅提示词）：对话明确的时长从需求摘要携带，
          * 流程总时长超出 → 比例压缩重排（起止连续、不编造日期/场地）；压不动 → 如实说明需用户取舍 */
         const durNote: string[] = [];
-        const durText = data.requirements?.otherNeeds ?? '';
+        const durText = cur.requirements?.otherNeeds ?? '';
         const dm = /(?:活动|全程|整场)[^。；，\n]*?(\d+(?:\.\d+)?)\s*(?:个?小时|分钟)/.exec(durText);
         const targetMin = dm?.[0] ? parseDurToMin(dm[0]) : null;
         if (targetMin != null && schedule.length > 0) {
@@ -374,24 +383,24 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
         const materials = ensureIds(parsed.materials);
         const tasks = ensureIds(parsed.tasks);
         patch({
-          theme: parsed.theme ?? data.theme,
+          theme: parsed.theme ?? cur.theme,
           schedule,
-          budget: { limit: data.budget?.limit ?? null, items: budgetItems.length > 0 ? budgetItems : (data.budget?.items ?? []) },
-          materials: materials.length > 0 ? materials : (data.materials ?? []),
-          tasks: tasks.length > 0 ? tasks : (data.tasks ?? []),
+          budget: { limit: cur.budget?.limit ?? null, items: budgetItems.length > 0 ? budgetItems : (cur.budget?.items ?? []) },
+          materials: materials.length > 0 ? materials : (cur.materials ?? []),
+          tasks: tasks.length > 0 ? tasks : (cur.tasks ?? []),
           copies: (() => {
             /* 完整方案里的文案：先做时长/起止时间程序同步（与流程同一数据源），再做事实校验 */
-            if (!parsed.copies) return data.copies ?? {};
+            if (!parsed.copies) return cur.copies ?? {};
             const synced = syncCopiesTime(parsed.copies);
             let outCopies = synced;
             const fr = sanitizeCopiesFacts(outCopies, {
               confirmedSpots: [],
-              readyMaterialNames: (data.materials ?? []).filter((m) => m.ready).map((m) => m.name ?? ''),
-              requirementNeeds: (data.requirements?.otherNeeds as string | undefined) ?? '',
+              readyMaterialNames: (cur.materials ?? []).filter((m) => m.ready).map((m) => m.name ?? ''),
+              requirementNeeds: (cur.requirements?.otherNeeds as string | undefined) ?? '',
             });
             if (fr.fixes.length > 0) outCopies = { ...outCopies, invite: fr.invite, hosting: fr.hosting, onsite: fr.onsite };
             /* 日期未定：擦除编造的相对/具体日期（「下周日」→「日期待定」），与需求摘要同一未知判定 */
-            const dateUnknown = isUnknownReqValue(data.requirements?.date);
+            const dateUnknown = isUnknownReqValue(cur.requirements?.date);
             const fd = sanitizeCopiesDates(outCopies, dateUnknown);
             if (fd.fixed) outCopies = { ...outCopies, invite: fd.invite, hosting: fd.hosting, onsite: fd.onsite };
             return outCopies;
@@ -426,7 +435,9 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
             ? `${tasks.length} 项准备任务${taskNames.length > 0 ? `（${taskNames.join('、')}${tasks.length > 3 ? '等' : ''}）` : ''}${tasks.some((t) => t.deadline) ? `，最近的截止是「${tasks.filter((t) => t.deadline).map((t) => t.deadline).sort()[0]}」` : ''}`
             : '任务清单这次没有生成（保持原有任务）';
         const copyLine = parsed.copies?.invite ? '邀请函/主持词/现场指引都已写好，可直接复制使用' : '文案这次没有生成（保持原有文案）';
-        const pendingLine = suppMissing.length > 0 ? `尚待确认：${suppMissing.map((k) => (k === 'headcount' ? '人数' : k === 'region' ? '地区' : k === 'budget' ? '预算' : '日期')).join('、')}（影响数量与价格的部分已标注待定）` : '关键条件已齐；如需微调随时告诉我';
+        /* 基于写入后的最新条件计算（不读闭包里的 suppMissing：补条件弹窗刚写入的地区会被误列为待确认） */
+        const stillMissing = missingConditions(cur.requirements, cur.budget);
+        const pendingLine = stillMissing.length > 0 ? `尚待确认：${stillMissing.map((k) => (k === 'headcount' ? '人数' : k === 'region' ? '地区' : k === 'budget' ? '预算' : '日期')).join('、')}（影响数量与价格的部分已标注待定）` : '关键条件已齐；如需微调随时告诉我';
         onTaskLog?.(
           `我按「${selected.name}」方向整理好完整方案啦！✨\n\n🎯 **活动主线**：${schemeInsight}\n\n🕐 **主要流程**：${flowLine}${schedule.length > 5 ? ' → …' : ''}\n\n💰 **费用**：${budgetLine}\n\n📦 **物料**：${matLine}\n\n✅ **任务**：${taskLine}\n\n✉️ **文案**：${copyLine}\n\n⏳ ${pendingLine}\n\n全部内容已写入「活动方案」，点击下方查看即可核对与编辑；想调整任何细节（比如只改某个环节时间），我们继续聊～`,
           { label: '已更新到完整方案', module: 'plan' }
@@ -449,20 +460,11 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
   const [suppOpen, setSuppOpen] = useState(false);
   const [suppSelected, setSuppSelected] = useState<NonNullable<ReturnType<typeof directions.find>> | null>(null);
   const [suppDraft, setSuppDraft] = useState({ headcount: '', region: '', budget: '', date: '' });
-  const suppMissing = useMemo(() => {
-    const confirmed = (k: 'headcount' | 'region' | 'date') => {
-      const rv = data.requirements?.[k];
-      return rv?.source === 'confirmed' && rv.value != null && String(rv.value).trim() !== '';
-    };
-    const out: Array<'headcount' | 'region' | 'budget' | 'date'> = [];
-    if (!confirmed('headcount')) out.push('headcount');
-    if (!(confirmed('region') || (data.requirements?.region?.value != null && String(data.requirements.region.value).trim() !== ''))) out.push('region');
-    const hasBudget = data.budget?.limit != null || (data.requirements?.budget?.value != null && String(data.requirements.budget.value).trim() !== '');
-    if (!hasBudget) out.push('budget');
-    if (!confirmed('date')) out.push('date');
-    return out;
+  const suppMissing = useMemo(
+    () => missingConditions(data.requirements, data.budget),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.requirements, data.budget?.limit]);
+    [data.requirements, data.budget?.limit]
+  );
   const applySuppAndGen = () => {
     const selected = suppSelected;
     setSuppOpen(false);
@@ -491,16 +493,20 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
       r.budget = { value: `${bl.toLocaleString('zh-CN')} 元以内`, source: 'confirmed' as const };
       parts.push(`预算上限 ${bl.toLocaleString('zh-CN')} 元`);
     }
+    const nextBudget = bl != null && suppDraft.budget.trim() ? { ...(data.budget ?? { limit: null, items: [] }), limit: bl } : data.budget;
     if (parts.length > 0) {
       patch({
         requirements: r,
-        ...(bl != null && suppDraft.budget.trim()
-          ? { budget: { ...(data.budget ?? { limit: null, items: [] }), limit: bl } }
-          : {}),
+        ...(nextBudget !== data.budget ? { budget: nextBudget } : {}),
       });
       toast.success(`已补充：${parts.join('；')}`);
     }
-    void doGenScheme(selected, parts.length > 0 ? `补充条件：${parts.join('；')}。` : undefined);
+    /* 刚补充的条件直接传入：doGenScheme 的 data 是本次渲染闭包（补充前），
+     * 否则生成请求、费用上限写回与汇总「尚待确认」都会用到补充前的旧条件 */
+    void doGenScheme(selected, parts.length > 0 ? `补充条件：${parts.join('；')}。` : undefined, false, {
+      requirements: r,
+      budget: nextBudget,
+    });
   };
 
   const genScheme = (viaChat = false): 'ok' | 'no-direction' | 'locked' => {
@@ -726,21 +732,6 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
   const isExplicitUnknown = (v: string) => {
     const s = v.trim().toLowerCase();
     return s === '' || UNKNOWN_BUDGET_WORDS.some((w) => s.includes(w));
-  };
-  const parseBudgetLimit = (v: string): number | null => {
-    const s = v.replace(/[,，\s]/g, '');
-    const m = s.match(/(\d+(?:\.\d+)?)万/);
-    if (m) {
-      const n = Number(m[1]) * 10000;
-      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
-    }
-    const m2 = s.match(/^(\d+(?:\.\d+)?)(?:元.*)?$/);
-    if (m2) {
-      const n = Number(m2[1]);
-      /* 0 是有效预算（免费活动）：返回 0 而非 null——不能用 n>0 真假判断吞掉 0 */
-      return Number.isFinite(n) && n >= 0 ? n : null;
-    }
-    return null;
   };
   const setReqRV = (key: keyof ProjectRequirements, value: string) => {
     const current = req[key] as { value: string | null; source: ReqSource } | undefined;

@@ -6,6 +6,9 @@
  */
 
 const CLAUSE_SPLIT_RE = /[。！？\n；;，,：:]/;
+/** 事实抽取专用子句切分：千分位逗号（「预算3,000元」：前为数字、后为恰好 3 位数字）不切，
+ * 预算关键词后的冒号（「预算：3000」）不切；其余与 CLAUSE_SPLIT_RE 相同 */
+const FACT_CLAUSE_SPLIT_RE = /[。！？\n；;]|(?<!\d)[，,]|[，,](?!\d{3}(?!\d))|(?<!预算|花费|上限)[：:]/;
 const UNDECIDED_RE = /未定|还没|没想好|不确定|再说|待定/;
 
 export interface ExplicitFacts {
@@ -23,20 +26,96 @@ export interface ExplicitFacts {
   date: string | null;
   /** 明确活动时长（「活动2小时」「时长90分钟」等，原文保留；后续生成与校验携带，不静默丢弃） */
   duration: string | null;
+  /**
+   * 用户在本句中明确下达修改指令的字段（子句含「改成 / 调整到 / 控制在 / 压到…」且从该子句抽出）。
+   * 合并时这些字段可覆盖已确认值；仅提及数字（「预算一万的话能办什么」）不覆盖。
+   */
+  changes: FactField[];
 }
+
+export type FactField = 'headcount' | 'region' | 'date' | 'budget';
+
+/** 明确的修改指令动词：用户自己说「把 X 改成 Y」才视为改已确认的条件 */
+const CHANGE_RE =
+  /改(?:成|为|到|在)|换(?:成|到|在)|调(?:整)?(?:到|为|成)|控制在|压(?:缩)?到|降(?:低)?到|减到|提(?:高)?到|增加到|上调到|调高到|调低到|放宽到|加到|涨到|定(?:为|在|成)|设(?:为|成)|变成|挪到/;
 
 /** 硬上限限定词：出现才把数字当作预算上限字段写入 */
 const BUDGET_HARD_RE = /上限|以内|不超过|最多|封顶|别?超过|不高于|不超出/;
 /** 参考估价限定词：明确不是硬上限，仅作参考记录 */
 const BUDGET_REF_RE = /大概|左右|约|参考|差不多|可能|预计|估计|浮动/;
 
-/** 子句内人数：如「给 20 人的团队」「人数改成 18 人」 */
-const HEADCOUNT_RE = /(\d{1,5})\s*(?:位|名|个)?\s*人/;
-/** 子句内预算：如「总预算 3000 元以内」「预算上限 2500」「花费 5000」「预算大概 3000」「3000 元的预算」；
- * 限定词（大概/约/参考等）可出现在金额前，由 budgetKind 区分硬上限与参考估价 */
-const BUDGET_RE =
-  /(?:预算上限|总预算|预算|花费上限|花费|上限)(?:大概|大约|左右|约|参考|差不多|预计|估计|改为?|设为?|调整?到?|是|为|:：)?\s*([\d,，.]+)\s*万?元?/;
-const BUDGET_RE2 = /([\d,，.]+)\s*万?元?\s*(?:以内的?)?\s*(?:总)?预算/;
+/** 子句内人数：如「给 20 人的团队」「人数改成 18 人」「大概三十个人」（中文数字先经 normalizeCnNumerals 转换）；
+ * 「人民币」不是人数 */
+const HEADCOUNT_RE = /(\d{1,5})\s*(?:位|名|个)?\s*人(?!民)/;
+/** 预算金额：整数（可含千分位逗号）或小数，后接可选单位 万 / 千 / k / w 与 元 / 块 */
+const BUDGET_AMOUNT = String.raw`(\d+(?:[,，]\d{3})*(?:\.\d+)?)\s*(万|千|[kKwW](?![a-zA-Z]))?\s*(?:元|块钱?)?`;
+/** 预算关键词与金额之间允许的连接短语白名单（限定词 / 动词 / 介词，最多叠两个：「大概在」「就是」「控制在」）。
+ * 不用「任意 N 个字符」：「再多加 2000」「再省 2000」是增减量，不是上限 */
+const BUDGET_LINK =
+  '(?:大概|大约|左右|约|参考|差不多|预计|估计|增加到|提高到|上调到|调高到|调低到|放宽到|加到|涨到|提到|控制在|控制到|压缩到|压到|压在|降低到|降到|减到|定在|定为|放在|不要超过|不能超过|不超过|别超过|不高于|最多|最高|顶多|就是|也就|只有|改成|改为?|设成|设为?|调整?到?|是|为|在|就|有|[:：])';
+/** 子句内预算：如「总预算 3000 元以内」「预算上限 2500」「花费 5000」「预算大概 3000」「预算控制在8000以内」「预算8千」；
+ * 限定词（大概/约/参考等）可出现在金额前，由 budgetKind 区分硬上限与参考估价；
+ * 金额后紧跟「人」（「人数上限30人」）不是预算 */
+const BUDGET_RE = new RegExp(
+  `(?:预算上限|总预算|预算|花费上限|花费|上限)(?:\\s*${BUDGET_LINK}){0,2}\\s*${BUDGET_AMOUNT}(?![\\d.]|\\s*(?:个|位|名)?\\s*人(?!民))`
+);
+const BUDGET_RE2 = new RegExp(`${BUDGET_AMOUNT}\\s*(?:以内的?)?\\s*的?\\s*(?:总)?预算`);
+/** 增减量表述（「多加 2000」「再省 2000」「减少 2000」）：子句内出现时不提取预算，避免把差额当上限 */
+const BUDGET_DELTA_RE = /(?:加|增|省|减少?|少花|涨)\s*\d/;
+/** 人均 / 每人金额不是总预算上限（「每人100元预算」「人均两百」） */
+const BUDGET_PER_HEAD_RE = /人均|每人|每位|每个人|单人/;
+/** 区间上界（「预算3000到5000」「1-2万」）：取上界，不把下界当上限 */
+const BUDGET_RANGE_TAIL_RE = new RegExp(`^\\s*(?:-|~|～|—|到|至)\\s*${BUDGET_AMOUNT}`);
+const BUDGET_UNIT: Record<string, number> = { 万: 10000, w: 10000, W: 10000, 千: 1000, k: 1000, K: 1000 };
+
+const CN_DIGIT: Record<string, number> = { 零: 0, 〇: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const CN_UNIT: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+
+/** 中文数字 → 数值；口语省略末位单位：「一万五」=15000、「两千五」=2500、「一百五」=150 */
+function parseCnNumber(s: string): number {
+  let total = 0;
+  let section = 0;
+  let num: number | null = null;
+  let lastUnit = 1;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch in CN_DIGIT) {
+      num = CN_DIGIT[ch];
+    } else if (ch in CN_UNIT) {
+      section += (num ?? 1) * CN_UNIT[ch];
+      num = null;
+      lastUnit = CN_UNIT[ch];
+    } else if (ch === '万') {
+      total += (section + (num ?? 0)) * 10000;
+      section = 0;
+      num = null;
+      lastUnit = 10000;
+    }
+  }
+  if (num != null && num > 0 && lastUnit >= 100 && (s[s.length - 2] in CN_UNIT || s[s.length - 2] === '万')) {
+    num *= lastUnit / 10;
+  }
+  return total + section + (num ?? 0);
+}
+
+/**
+ * 把子句里表示金额 / 人数的中文数字转成阿拉伯数字，供 BUDGET_RE / HEADCOUNT_RE 匹配。
+ * 只转换两类片段，避免误伤「一起」「十分」「一下」「千万别」：
+ * ① 以数字开头且含 万 / 千（一万、五千、一万五、两千五）；② 含 十 / 百 且后接 元 / 块 / 人 / 位 / 名 / 个（三十个人、两百人）。
+ * 阿拉伯口语「1万5」「8千5」同样展开。仅用于抽取匹配，不改写用户原文。
+ */
+export function normalizeCnNumerals(clause: string): string {
+  return (clause ?? '')
+    .replace(/[零〇一二两三四五六七八九十][零〇一二两三四五六七八九十百千万]*/g, (run, offset: number, all: string) => {
+      const next = all.charAt(offset + run.length);
+      const convert = /[万千]/.test(run) || (/[十百]/.test(run) && /[元块人位名个]/.test(next));
+      return convert ? String(parseCnNumber(run)) : run;
+    })
+    .replace(/(\d+)\s*万\s*(\d)\s*千/g, (_m, a: string, b: string) => String(Number(a) * 10000 + Number(b) * 1000))
+    .replace(/(\d+)\s*([万千])\s*(\d)(?![\d.,，万千百kKwW])/g,(_m, a: string, u: string, b: string) =>
+      String(Number(a) * BUDGET_UNIT[u] + Number(b) * (BUDGET_UNIT[u] / 10))
+    );
+}
 /** 其他需求约束子句：如「不要让个人上台表演」「避免高强度体能项目」 */
 const OTHER_NEED_RE = /^(?:请?不要|别让?|避免|不希望|不能|不允许|无需增加)\s*\S.{1,28}$/;
 /** 肯定式真实约束（子句内「需要/要求/必须」+ 具体设施/服务/人员词）：如「需要无障碍通道」「要求配手语翻译」；
@@ -47,12 +126,13 @@ const NEED_ADD_RE = /(?:需要|要求|必须|希望(?:有|配)?|要(?:有|配)|�
 const GEN_LIMIT_RE = /^(?:请?不要|别|先别|先不|暂不|暂时不|不需要|不用|避免)\s*(?:重新?|再)?\s*(?:生成|制作|画|写|做|出)\S{0,10}(?:方案|图片|图|效果图|布置图|文案|主题|海报|邀请函)?/;
 /** 城市词表（用户消息中出现即视为所在地区候选；子句含「未定」时不提取） */
 const CITY_WORDS = ['北京', '上海', '广州', '深圳', '杭州', '成都', '南京', '武汉', '西安', '长沙', '重庆', '天津', '苏州', '郑州', '青岛', '厦门', '昆明', '沈阳', '大连', '福州', '合肥', '宁波', '无锡', '佛山', '东莞', '珠海', '济南', '哈尔滨', '长春', '石家庄', '太原', '南昌', '贵阳', '南宁', '兰州', '海口', '银川', '西宁', '呼和浩特', '乌鲁木齐'];
-/** 时间表述（相对时间保留原文：下周/本周末/月底/10 月 20 日等；不转换成具体日期） */
-const DATE_RE = /(下(?:周|个月|月|季度|学期)|本(?:周|月|周末)|这(?:周|周末|个月)|[0-9一二三四五六七八九十]{1,3}\s*月\s*[0-9一二三四五六七八九十]{1,3}\s*[日号]|\d{1,2}\s*月\s*\d{1,2}\s*日|周[一二三四五六日末]|月[底中]|年[底中]|国庆|中秋|五一|端午|元旦|春节|暑假|寒假)/;
+/** 时间表述（相对时间保留原文：下周/下周六/本周末/月底/10 月 20 日等；不转换成具体日期）。
+ * 「下周六」「这周日」组合放在单独「下周」之前，否则只抽出「下周」；「下周一起」的「一起」不算周一 */
+const DATE_RE = /((?:下|这|本)?(?:周|星期)(?:一(?!起)|[二三四五六日天末])|下(?:周|个月|月|季度|学期)|本(?:周|月|周末)|这(?:周|周末|个月)|[0-9一二三四五六七八九十]{1,3}\s*月\s*[0-9一二三四五六七八九十]{1,3}\s*[日号]|\d{1,2}\s*月\s*\d{1,2}\s*日|月[底中]|年[底中]|国庆|中秋|五一|端午|元旦|春节|暑假|寒假)/;
 
 export function extractExplicitFacts(text: string): ExplicitFacts {
   const clauses = (text ?? '')
-    .split(CLAUSE_SPLIT_RE)
+    .split(FACT_CLAUSE_SPLIT_RE)
     .map((s) => s.trim())
     .filter(Boolean);
   let headcount: string | null = null;
@@ -62,33 +142,51 @@ export function extractExplicitFacts(text: string): ExplicitFacts {
   let date: string | null = null;
   let duration: string | null = null;
   const otherNeeds: string[] = [];
+  const changes: FactField[] = [];
   for (const c of clauses) {
     const undecided = UNDECIDED_RE.test(c);
+    const isChange = CHANGE_RE.test(c);
     if (!undecided) {
       if (!region) {
         const hit = CITY_WORDS.find((w) => c.includes(w));
-        if (hit) region = hit;
+        if (hit) {
+          region = hit;
+          if (isChange) changes.push('region');
+        }
       }
       if (!date) {
         const dm = c.match(DATE_RE);
-        if (dm) date = dm[0];
+        if (dm) {
+          date = dm[0];
+          if (isChange) changes.push('date');
+        }
       }
+      /* 人数 / 预算按中文数字转换后的子句匹配（「三十个人」「一万以内」）；地区、日期、时长、其他需求仍用原文 */
+      const cn = normalizeCnNumerals(c);
       if (!headcount) {
-        const m = c.match(HEADCOUNT_RE);
-        if (m) headcount = `${m[1]} 人`;
+        const m = cn.match(HEADCOUNT_RE);
+        if (m) {
+          headcount = `${m[1]} 人`;
+          if (isChange) changes.push('headcount');
+        }
       }
       /* 明确时长：就近无「还没定」类否定（「时长还没定」不提取） */
       if (!duration && !undecided) {
         const dm = /(?:活动|时长|全程|整场)[^。；，\n]{0,6}?(\d+(?:\.\d+)?)\s*(?:个?小时|分钟)/.exec(c);
         if (dm) duration = dm[0];
       }
-      if (budgetLimit == null) {
-        const b = c.match(BUDGET_RE) ?? c.match(BUDGET_RE2);
+      if (budgetLimit == null && !BUDGET_DELTA_RE.test(cn) && !BUDGET_PER_HEAD_RE.test(cn)) {
+        const m = cn.match(BUDGET_RE) ?? cn.match(BUDGET_RE2);
+        const tail = m ? BUDGET_RANGE_TAIL_RE.exec(cn.slice((m.index ?? 0) + m[0].length)) : null;
+        const b = tail ?? m;
         if (b) {
-          const n = Number(b[1].replace(/[,,]/g, ''));
+          const n = Number(b[1].replace(/[,，]/g, ''));
           if (Number.isFinite(n) && n > 0) {
-            budgetLimit = b[0].includes('万') ? n * 10000 : n;
-            budgetKind = BUDGET_HARD_RE.test(c) ? 'hard' : BUDGET_REF_RE.test(c) ? 'reference' : 'hard';
+            budgetLimit = Math.round(n * (b[2] ? BUDGET_UNIT[b[2]] : 1));
+            /* 「3000多」「三千出头」：金额是下限不是上限，只作参考 */
+            const approxAbove = /^\s*(?:多|来|出头)/.test(cn.slice(cn.indexOf(b[0]) + b[0].length));
+            budgetKind = BUDGET_HARD_RE.test(c) ? 'hard' : BUDGET_REF_RE.test(c) || approxAbove ? 'reference' : 'hard';
+            if (isChange) changes.push('budget');
           }
         }
       }
@@ -106,6 +204,7 @@ export function extractExplicitFacts(text: string): ExplicitFacts {
     region,
     date,
     duration,
+    changes,
   };
 }
 

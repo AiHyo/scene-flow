@@ -7,7 +7,7 @@ import { usePendingImage } from '@/hooks/usePendingImage';
 import type { ReplyDetail } from '@/services/ai';
 import { aiChat, parseAdjustCard, parseSuggestedDirections, stripAdjustBlock } from '@/services/ai';
 import { genId, understandImage } from '@/services/api';
-import { FACT_LABEL, RESOURCE_HINT_RE } from '@/services/chatIntent';
+import { FACT_LABEL, RESOURCE_HINT_RE, sanitizeReply } from '@/services/chatIntent';
 import { classifyUserIntent, extractExplicitFacts } from '@/services/facts';
 import { snapshotOrig } from '@/services/adjustPatch';
 import { normalizeTags } from '@/services/sceneTags';
@@ -244,11 +244,8 @@ const result = await aiChat(
 );
 /* 调整建议块 → 结构化确认卡（确认前不写入成果；正文剥离围栏由卡片呈现）；
  * sourceText=触发本建议的用户原文（范围校验依据）；orig=目标原值快照（应用前比对防覆盖手工编辑） */
-/* 兜底：剥离模型照抄的提示词残句（如「（如果昵称未知则用"你"）」），不损伤正常正文 */
-const sanitized = result.text
-  .replace(/[（(][^（）()]*(?:昵称未知|提示词|占位|准则\d+|模板)[^（）()]*[)）]/g, '')
-  .replace(/\s{2,}/g, ' ')
-  .trim();
+/* 兜底：剥离模型照抄的提示词残句（如「（如果昵称未知则用"你"）」），只压行内空白、保留换行结构 */
+const sanitized = sanitizeReply(result.text);
 const adjust = parseAdjustCard(sanitized, lastMsg.content);
 const aiMsg: ChatMessage = {
   id: `a-${Date.now()}`,
@@ -395,7 +392,7 @@ if (onSuggestedDirections && intent.allowSuggest) {
     /* 条件同步前置（分发与对话共用同一份最新状态）：用户明确给出的条件先写摘要，真实写入才有反馈；
      * 已确认的既有决定不静默覆盖（由 syncConditions 守卫），修改走调整确认 */
     const facts = extractExplicitFacts(content);
-    if (onConditionSync && (facts.headcount || facts.budgetLimit || facts.otherNeeds || facts.region || facts.date || facts.duration)) {
+    if (onConditionSync && (facts.headcount || facts.budgetLimit != null || facts.otherNeeds || facts.region || facts.date || facts.duration)) {
       const written =
         onConditionSync({
           fields: [],
@@ -406,6 +403,7 @@ if (onSuggestedDirections && intent.allowSuggest) {
           region: facts.region,
           date: facts.date,
           duration: facts.duration,
+          changes: facts.changes,
         }) ?? [];
       if (written.length > 0) {
         const label = written.map((k) => FACT_LABEL[k] ?? k).join('、');

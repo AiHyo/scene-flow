@@ -62,3 +62,18 @@ export const parseInspirationRefs = (text: string): Array<{ id: string; title: s
   }
   return out;
 };
+
+/** 模型照抄的提示词残句（如「（如果昵称未知则用"你"）」） */
+const PROMPT_ECHO_RE = /[（(][^（）()]*(?:昵称未知|提示词|占位|准则\d+|模板)[^（）()]*[)）]/g;
+
+/**
+ * 模型回复兜底清理：剥离提示词残句，只压缩行内多余空白，保留换行结构。
+ * 段落、表格、列表与「建议方向：」协议行都按行解析 / 渲染，换行不能当作可压缩空白。
+ */
+export const sanitizeReply = (text: string) =>
+  (text ?? '')
+    .replace(PROMPT_ECHO_RE, '')
+    .replace(/[ \t　]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();

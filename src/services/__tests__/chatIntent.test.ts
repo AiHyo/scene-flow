@@ -1,10 +1,12 @@
 import { INSPIRATIONS } from '@/data/inspiration';
+import { parseSuggestedDirections } from '@/services/ai';
 import {
   DETAIL_INDEX,
   DETAIL_OPTIONS,
   FACT_LABEL,
   parseInspirationRefs,
   RESOURCE_HINT_RE,
+  sanitizeReply,
   stripProtocolLines,
 } from '@/services/chatIntent';
 import { classifyUserIntent } from '@/services/facts';
@@ -160,5 +162,52 @@ describe('parseInspirationRefs（参考灵感 → 可点击标签）', () => {
   it('协议行必须在行首（去掉首尾空白后）', () => {
     expect(parseInspirationRefs('  参考灵感：你画我猜')).toEqual([{ id: idOf('你画我猜'), title: '你画我猜' }]);
     expect(parseInspirationRefs('我的参考灵感：你画我猜')).toEqual([]);
+  });
+});
+
+/* 回归（12-02 真实模型走查 F1）：旧清理用 \s{2,} 把 \n\n 压成空格，段落塞进表格、协议行露出、方向只解析出 1 个且串位 */
+describe('sanitizeReply（模型回复兜底清理）', () => {
+  const reply = [
+    '好的，按 20 人、一万以内来看，有三种轻松的方向：',
+    '',
+    '| 方向 | 体力 | 预算 |',
+    '| --- | --- | --- |',
+    '| 茶歇轻互动 | 低 | 约 3000 |',
+    '| 桌面手作 | 低 | 约 5000 |',
+    '',
+    '你更想偏聊天还是偏动手？  选好后我再细化流程。',
+    '',
+    '',
+    '',
+    '建议方向：茶歇轻互动|自在聊天|难度低，最省体力',
+    '建议方向：桌面手作|安静动手|难度中，成品可带走',
+    '建议方向：看展再小聚|自由漫游|难度中，需步行转场',
+  ].join('\n');
+
+  it('保留段落与表格换行，只压行内多余空格，3 个以上换行收敛为 2 个', () => {
+    const out = sanitizeReply(reply);
+    expect(out).toContain('有三种轻松的方向：\n\n| 方向 | 体力 | 预算 |\n| --- | --- | --- |');
+    expect(out).toContain('你更想偏聊天还是偏动手？ 选好后我再细化流程。\n\n建议方向：');
+    expect(out).not.toMatch(/\n{3,}/);
+  });
+
+  it('清理后 parseSuggestedDirections 解析出 3 个方向且字段不串位', () => {
+    let n = 0;
+    const ds = parseSuggestedDirections(sanitizeReply(reply), () => `d${++n}`);
+    expect(ds.map((d) => [d.name, d.style, d.note, d.budgetLevel])).toEqual([
+      ['茶歇轻互动', '自在聊天', '难度低，最省体力', undefined],
+      ['桌面手作', '安静动手', '难度中，成品可带走', undefined],
+      ['看展再小聚', '自由漫游', '难度中，需步行转场', undefined],
+    ]);
+  });
+
+  it('展示层隐藏协议行，正文表格完整', () => {
+    const shown = stripProtocolLines(sanitizeReply(reply));
+    expect(shown).not.toContain('建议方向');
+    expect(shown).toContain('| 桌面手作 | 低 | 约 5000 |');
+  });
+
+  it('剥离照抄的提示词残句，去掉行尾空白', () => {
+    expect(sanitizeReply('你好（如果昵称未知则用"你"），今天   想聊什么？  \n下一行')).toBe('你好，今天 想聊什么？\n下一行');
   });
 });

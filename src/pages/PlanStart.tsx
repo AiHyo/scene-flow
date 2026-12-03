@@ -35,6 +35,7 @@ const STARTER_PRESETS = [
   },
 ] as const;
 import { extractExplicitFacts } from '@/services/facts';
+import { mergeFacts, parseBudgetLimit } from '@/services/factsMerge';
 import { useAuth } from '@/contexts/AuthContext';
 import type { ChatMessage, ProjectData } from '@/types/types';
 
@@ -159,29 +160,33 @@ export default function PlanStart() {
         ts: Date.now(),
         ...(imgurl ? { imageUrl: imgurl, vision } : {}),
       };
+      /* 引导字段与自由描述明确条件双通道写入（显式填写优先）；未填或未定的字段不写入。
+       * 合并规则与对话条件同步共用 mergeFacts：地区 / 日期 / 时长同样落地，参考估价不当硬上限，0 元有效 */
+      const guidedBudget = budgetText.trim();
+      const guidedLimit = guidedBudget ? parseBudgetLimit(guidedBudget) : null;
+      const merged = mergeFacts(
+        { requirements: { goal: finalText || '基于场地照片看看布置建议' } },
+        {
+          headcount: headcount.trim() || facts.headcount,
+          region: city.trim() || facts.region,
+          date: dateText.trim() || facts.date,
+          /* 引导预算框能解析出数字即硬上限；填了但无法解析时不改用自由描述的数字，下方原文写入 */
+          budgetLimit: guidedBudget ? guidedLimit : facts.budgetLimit,
+          budgetKind: guidedBudget ? 'hard' : facts.budgetKind,
+          /* 自由描述中的明确约束（不要个人上台/避免高体能等）与明确时长进入其他需求 */
+          otherNeeds: facts.otherNeeds,
+          duration: facts.duration,
+        }
+      );
+      const requirements =
+        guidedBudget && guidedLimit == null
+          ? { ...merged.requirements, budget: { value: guidedBudget, source: 'confirmed' as const } }
+          : merged.requirements;
       const payload: ProjectData = {
         description: text,
-        /* 引导字段与自由描述明确条件双通道写入（显式填写优先）；未填或未定的字段不写入 */
-        requirements: {
-          goal: finalText || '基于场地照片看看布置建议',
-          ...(headcount.trim() || facts.headcount
-            ? { headcount: { value: headcount.trim() || (facts.headcount as string), source: 'confirmed' as const } }
-            : {}),
-          ...(budgetText.trim() || facts.budgetLimit
-            ? {
-                budget: {
-                  value: budgetText.trim() || `${(facts.budgetLimit as number).toLocaleString('zh-CN')} 元以内`,
-                  source: 'confirmed' as const,
-                },
-              }
-            : {}),
-          ...(city.trim() ? { region: { value: city.trim(), source: 'confirmed' as const } } : {}),
-          ...(dateText.trim() ? { date: { value: dateText.trim(), source: 'confirmed' as const } } : {}),
-          /* 自由描述中的明确约束（不要个人上台/避免高体能等）进入其他需求 */
-          ...(facts.otherNeeds ? { otherNeeds: facts.otherNeeds } : {}),
-        },
+        requirements,
         /* 预算硬上限：用户明确预算数字即程序写入，后续生成与预算页一致 */
-        budget: facts.budgetLimit ? { limit: facts.budgetLimit, items: [] } : undefined,
+        budget: merged.budget,
         chatLog: text ? [greetMsg, firstMsg] : [greetMsg],
         intent: hasImg ? 'venue' : 'plan',
         ...(imgurl ? { scene: { beforeUrl: imgurl } } : {}),

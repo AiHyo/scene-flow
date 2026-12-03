@@ -11,6 +11,7 @@ import ChatComposer from '@/components/workbench/assistant/ChatComposer';
 import ChatMessageList from '@/components/workbench/assistant/ChatMessageList';
 import { useAdjustCardAction } from '@/hooks/useAdjustCardAction';
 import { useAssistantChat } from '@/hooks/useAssistantChat';
+import type { MergeableFacts } from '@/services/factsMerge';
 import type { AdjustCard, ChatMessage, Direction, ProjectData } from '@/types/types';
 
 export interface AiAssistantProps {
@@ -43,16 +44,7 @@ export interface AiAssistantProps {
   /** 用户随消息发送场地照片时回调（更新 scene.beforeUrl 并清空旧效果图） */
   onSceneImage?: (url: string) => void;
   /** 条件同步：用户消息中明确给出的条件（人数/预算/其他需求约束）写回需求摘要；返回实际写入的字段（无变更返回空） */
-  onConditionSync?: (facts: {
-    fields: string[];
-    headcount: string | null;
-    budgetLimit: number | null;
-    budgetKind?: 'hard' | 'reference' | null;
-    otherNeeds: string | null;
-    region?: string | null;
-    date?: string | null;
-    duration?: string | null;
-  }) => string[] | void;
+  onConditionSync?: (facts: MergeableFacts & { fields: string[] }) => string[] | void;
   /** 打开需求摘要抽屉（同步标签「查看」入口） */
   onOpenRequirements?: () => void;
   /** 在对话中发起「生成布置效果」（可编辑要求预览，用户确认才真正生图） */

@@ -4,7 +4,8 @@ import { toast } from 'sonner';
 import type { ProjectPersistence } from '@/hooks/useProjectPersistence';
 import type { useChatLog } from '@/hooks/useChatLog';
 import { computeAdjust } from '@/services/adjustApply';
-import type { AdjustCard, ChatMessage, Direction, ReqSource } from '@/types/types';
+import { type MergeableFacts, mergeFacts } from '@/services/factsMerge';
+import type { AdjustCard, ChatMessage, Direction } from '@/types/types';
 
 type ModuleKey = 'plan' | 'scene' | 'budget';
 
@@ -29,58 +30,10 @@ export function useChatWriteback({
   }) {
   /* 用户明确条件 → 写入需求摘要（程序确定性提取；区分硬上限与参考估价；已确认的既有决定不静默覆盖，改走调整确认） */
   const syncConditions = useCallback(
-    (facts: {
-      fields: string[];
-      headcount: string | null;
-      budgetLimit: number | null;
-      budgetKind?: 'hard' | 'reference' | null;
-      otherNeeds: string | null;
-      region?: string | null;
-      date?: string | null;
-      duration?: string | null;
-    }): string[] => {
+    (facts: MergeableFacts & { fields: string[] }): string[] => {
       if (!data) return [];
-      const r = data.requirements ?? {};
-      const nextReq = { ...r };
-      const written: string[] = [];
-      const put = (key: 'headcount' | 'region' | 'date' | 'budget', value: string, source: ReqSource) => {
-        const cur = nextReq[key];
-        /* 已确认的不同值不静默覆盖（防聊天复述盖掉手填成果）；相同值不重复写 */
-        if (cur && cur.value === value && cur.source !== 'undecided') return;
-        if (cur && cur.source === 'confirmed' && cur.value !== value) return;
-        nextReq[key] = { value, source };
-        written.push(key);
-      };
-      if (facts.headcount) put('headcount', facts.headcount, 'confirmed');
-      /* 城市/时间：用户原文保留（「下周」等相对时间保持原意，不静默确定具体日期） */
-      if (facts.region) put('region', facts.region, 'confirmed');
-      if (facts.date) put('date', facts.date, 'confirmed');
-      let hardLimit: number | null = null;
-      /* 0 是有效硬上限（免费）：用 != null 判定，不用真假（0 会被吞） */
-      if (facts.budgetLimit != null) {
-        if (facts.budgetKind === 'reference') {
-          /* 参考估价：只记入摘要建议，不设硬上限、不动费用上限 */
-          put('budget', `参考约 ${facts.budgetLimit.toLocaleString('zh-CN')} 元`, 'ai');
-        } else {
-          put('budget', `${facts.budgetLimit.toLocaleString('zh-CN')} 元以内`, 'confirmed');
-          hardLimit = facts.budgetLimit; /* 明确上限才同步费用上限 */
-        }
-      }
-      /* 明确时长并入其他需求携带（后续方案生成与时长校验的同一数据源）；已含同值不重复 */
-      const durToMerge = facts.duration && !(nextReq.otherNeeds ?? '').includes(facts.duration) ? facts.duration : null;
-      const needsInput = [facts.otherNeeds, durToMerge].filter((x): x is string => !!x && x.trim() !== '').join('；') || null;
-      /* 其他需求：与用户已手填内容合并去重，不覆盖用户自己的表述 */
-      if (needsInput) {
-        const factsOther = { otherNeeds: needsInput };
-        const existing = (nextReq.otherNeeds ?? '').trim();
-        if (!existing) {
-          nextReq.otherNeeds = needsInput;
-          if (!written.includes('otherNeeds')) written.push('otherNeeds');
-        } else if (!existing.includes(needsInput)) {
-          nextReq.otherNeeds = `${existing}；${needsInput}`;
-          if (!written.includes('otherNeeds')) written.push('otherNeeds');
-        }
-      }
+      /* 合并规则与入口页共用 services/factsMerge.mergeFacts（硬上限 vs 参考、已确认不覆盖、0 元有效、时长并入） */
+      const { requirements: nextReq, budget: nextBudget, written } = mergeFacts(data, facts);
       if (written.length === 0) return []; /* 无实际变更不写库、不伪造同步反馈 */
       /* 关键修复：函数式合并写入，绝不整表回写——此前此处用闭包旧快照 setData(next) 整表覆盖，
        * 会把 send() 刚追加的用户消息从状态与已保存库中一并抹掉（AI 回复在后续增量追加所以幸存，
@@ -89,7 +42,7 @@ export function useChatWriteback({
       patchNow({
         requirements: nextReq,
         /* 硬上限=0（免费）也同步；null=无上限不同步。防「0元以内」残留旧上限 */
-      ...(hardLimit != null ? { budget: { ...(data.budget ?? { items: [] }), limit: hardLimit } } : {}),
+        ...(nextBudget ? { budget: nextBudget } : {}),
       });
       return written;
     },
