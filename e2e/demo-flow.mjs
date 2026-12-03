@@ -51,11 +51,13 @@ check('chat reply with direction cards', await bodyHas('城市漫步寻宝'));
 await shot(page, '1-chat');
 
 // 2. Regenerate directions through the structured endpoint (chat already proposed some)
+// Listen before clicking: on a fast runner the response can arrive while confirmIfAsked() is still waiting.
+const directionsDone = page
+  .waitForResponse((r) => r.url().endsWith('/api/v1/ai/plan/directions') && r.status() === 200, { timeout: 30000 })
+  .then(() => true, () => false);
 await page.getByRole('button', { name: '更新方向' }).click();
 await confirmIfAsked();
-check('directions regenerated (structured)', await page
-  .waitForResponse((r) => r.url().endsWith('/api/v1/ai/plan/directions') && r.status() === 200, { timeout: 30000 })
-  .then(() => true, () => false));
+check('directions regenerated (structured)', await directionsDone);
 await page.waitForTimeout(1000);
 
 // 3. Pick a direction and generate the full scheme
@@ -78,7 +80,9 @@ check('theme adopted', await bodyHas('跨部门混搭分桌', 15000));
 await page.getByRole('button', { name: /生成文案/ }).first().click();
 await page.waitForTimeout(800);
 await confirmIfAsked();
-check('copies generated', await bodyHas('期待与你在草地上相见', 30000) || await bodyHas('欢迎来到「草地合伙人」'));
+check('copies generated', await page
+  .waitForFunction(() => /期待与你在草地上相见|欢迎来到「草地合伙人」/.test(document.body.innerText), null, { timeout: 30000 })
+  .then(() => true, () => false));
 await shot(page, '3-copies');
 
 // 6. Adjustment card through chat, then confirm it
