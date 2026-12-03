@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/backend/conventions.md", "reason": "Router / service / error conventions, migrations"}
+{"file": ".trellis/spec/backend/testing.md", "reason": "pytest against real Postgres, concurrency tests"}
+{"file": ".trellis/spec/backend/ai-orchestration.md", "reason": "Existing AI quota design to mirror"}
