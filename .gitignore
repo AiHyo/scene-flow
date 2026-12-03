@@ -50,3 +50,4 @@ history/*.json
 # Claude Code local state
 .claude/worktrees/
 .claude/settings.local.json
+e2e-shots/

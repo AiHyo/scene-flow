@@ -75,3 +75,52 @@ jobs:
 
       - name: Pytest
         run: uv run --no-sync pytest -q
+
+  e2e:
+    name: E2E (demo stack, no API key)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      COMPOSE: docker compose -p sf-e2e -f docker-compose.yml -f e2e/compose.e2e.yml -f e2e/compose.demo.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies and Chromium
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps chromium && mkdir -p e2e-shots
+
+      # Same isolated stack as local runs: own project name and ports, mock AI provider.
+      - name: Start demo stack
+        run: |
+          $COMPOSE up -d --build
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:58000/api/v1/ai/status && exit 0; sleep 2; done
+          $COMPOSE logs backend; exit 1
+
+      - name: Co-planning flow
+        run: pnpm e2e:demo e2e-shots
+
+      - name: Edit during scheme generation
+        run: pnpm e2e:edit-during-gen
+
+      - name: Version conflict dialog
+        run: pnpm e2e:conflict e2e-shots
+
+      - name: Route smoke
+        run: E2E_BASE=http://127.0.0.1:58080 pnpm e2e:routes
+
+      - name: Stack logs on failure
+        if: failure()
+        run: $COMPOSE logs --tail 200
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: e2e-shots/
+          if-no-files-found: ignore

@@ -210,8 +210,11 @@ docker compose -p sf-e2e -f docker-compose.yml -f e2e/compose.e2e.yml down -v --
 ```bash
 docker compose -p sf-e2e -f docker-compose.yml -f e2e/compose.e2e.yml -f e2e/compose.demo.yml up -d --build
 pnpm e2e:demo
+pnpm e2e:edit-during-gen   # 方案生成期间手改预算上限，写回后不被覆盖
 docker compose -p sf-e2e -f docker-compose.yml -f e2e/compose.e2e.yml -f e2e/compose.demo.yml down -v --rmi local
 ```
+
+CI 的 `E2E` 任务在同一个无密钥演示栈上依次运行 `e2e:demo`、`e2e:edit-during-gen`、`e2e:conflict` 与路由冒烟，失败时上传截图与容器日志。
 
 ### 修改提示词
 
