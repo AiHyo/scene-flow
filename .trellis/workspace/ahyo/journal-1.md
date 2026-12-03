@@ -143,3 +143,28 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 ### Status
 
 [OK] **Completed**
+
+
+## Session 6: 认证接口限流
+<!-- trellis-session: v=2 fp=69df961d1e480598 -->
+
+**Date**: 2026-12-02
+**Task**: 认证接口限流
+**Branch**: `worktree-auth-rate-limit`
+
+### Summary
+
+登录 / 注册 / 新建访客按 IP 与邮箱限流（auth_attempt 账本 + Postgres 咨询锁，原语与 AI 配额共用）；仅信任受信代理的 X-Real-IP，后端端口只绑本机。pytest 295、demo E2E 13/13、隔离栈经 Nginx 实测 429 与伪造 IP 无效。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `da6b2e5` | chore(task): 规划 auth-rate-limit（登录 / 注册 / 访客会话限流） |
+| `cec7e4a` | feat(auth): 登录 / 注册 / 新建访客按 IP 与邮箱限流 |
+| `f2bb74d` | docs: 工程要点补认证限流；规范记录限流原语与客户端 IP 信任规则 |
+| `04c8a4c` | chore(task): auth-rate-limit 验证记录 |
+
+### Status
+
+[OK] **Completed**

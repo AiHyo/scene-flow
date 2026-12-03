@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
+- **Total Sessions**: 6
 - **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~145 | Active |
+| `journal-1.md` | ~170 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2026-12-02 | 认证接口限流 | `da6b2e5`, `cec7e4a`, `f2bb74d`, `04c8a4c` | `worktree-auth-rate-limit` |
 | 5 | 2026-12-02 | 识图 / 生图提示词迁到后端 | `b4a1534`, `d90e1ce`, `4e22502`, `116eb73`, `6f21540` | `worktree-image-prompts-backend` |
 | 4 | 2026-12-02 | AI 共策真实模型走查与前端修复 | `9d9a585`, `661d4b0`, `315b85a`, `6e2df34`, `cea6a3a` | `worktree-chat-ui-live-fixes` |
 | 3 | 2026-11-26 | ai-orchestration：AI 编排后端化、演示模式与离线评测 | `73e0428`, `81e50ce`, `e2bdd93`, `0df9a98`, `26d1f32`, `8304e5e`, `588dfba`, `20355b8`, `fe5be6e` | `worktree-portfolio-polish` |
