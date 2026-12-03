@@ -264,3 +264,26 @@ PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 11: 新增环节必须带时长并消除重叠
+<!-- trellis-session: v=2 fp=3bc3578ba526e55d -->
+
+**Date**: 2026-12-03
+**Task**: 新增环节必须带时长并消除重叠
+**Branch**: `worktree-prompt-schedule-add`
+
+### Summary
+
+抽奖复测暴露 scheduleAdd 缺时长。根因：方案实况流程行只给开始时间（模型看不到环节何时结束）+ 准则 18 未要求时长、schedulePatch 禁写连带字段。实况补时长，准则 18 要求 time/duration 并消除重叠，promptVersion 2026-12-03.1；新增 2 条评测，放宽 2 条过严预算断言。真实评测 21/21，抽奖复测 9/9，全流程 17/17，pytest 361。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `668b831` | fix(ai): 新增环节必须带时长并消除重叠；方案实况补上环节时长 |
+| `2669656` | docs: 规范记录方案实况须含推理所需字段；README 评测与测试计数 |
+
+### Status
+
+[OK] **Completed**
