@@ -133,6 +133,12 @@ describe('parseBudgetLimit（预算框文本 → 上限）', () => {
     ['5,000元以内', 5000],
     ['0', 0],
     ['看情况', null],
+    /* 参考估价不是硬上限（与对话抽取 budgetKind 同一判定） */
+    ['1万左右', null],
+    ['约5000', null],
+    ['大概8000元', null],
+    ['参考约 10,000 元', null],
+    ['1万以内', 10000],
   ] as const)('%s → %s', (input, out) => {
     expect(parseBudgetLimit(input)).toBe(out);
   });

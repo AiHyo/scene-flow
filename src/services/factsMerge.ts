@@ -4,6 +4,7 @@
  * 两处分叉曾导致入口页丢地区 / 日期 / 时长、预算一律按硬上限写入且吞掉 0 元。
  */
 import type { ProjectData, ProjectRequirements, ReqSource } from '@/types/types';
+import { BUDGET_REF_RE } from '@/services/facts';
 
 export interface MergeableFacts {
   headcount: string | null;
@@ -105,6 +106,8 @@ export function missingConditions(requirements: ProjectRequirements | undefined,
 /** 预算输入文本 → 硬上限数值（「1.5万」「5000」「5000元以内」）；无法解析返回 null，0 是有效预算 */
 export const parseBudgetLimit = (v: string): number | null => {
   const s = v.replace(/[,，\s]/g, '');
+  /* 「1万左右」「约5000」「参考约 10,000 元」是参考估价不是硬上限：与对话抽取的 budgetKind 同一判定，不写入上限 */
+  if (BUDGET_REF_RE.test(s)) return null;
   const m = s.match(/(\d+(?:\.\d+)?)万/);
   if (m) {
     const n = Number(m[1]) * 10000;

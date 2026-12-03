@@ -42,7 +42,7 @@ const CHANGE_RE =
 /** 硬上限限定词：出现才把数字当作预算上限字段写入 */
 const BUDGET_HARD_RE = /上限|以内|不超过|最多|封顶|别?超过|不高于|不超出/;
 /** 参考估价限定词：明确不是硬上限，仅作参考记录 */
-const BUDGET_REF_RE = /大概|左右|约|参考|差不多|可能|预计|估计|浮动/;
+export const BUDGET_REF_RE = /大概|左右|约|参考|差不多|可能|预计|估计|浮动/;
 
 /** 子句内人数：如「给 20 人的团队」「人数改成 18 人」「大概三十个人」（中文数字先经 normalizeCnNumerals 转换）；
  * 「人民币」不是人数 */
@@ -111,6 +111,9 @@ export function normalizeCnNumerals(clause: string): string {
       const convert = /[万千]/.test(run) || (/[十百]/.test(run) && /[元块人位名个]/.test(next));
       return convert ? String(parseCnNumber(run)) : run;
     })
+    /* 零预算（免费活动）：只在紧贴「预算」时转换，「零食」「零星」不受影响 */
+    .replace(/[零〇](?=预算)/g, '0')
+    .replace(/(预算(?:为|是)?)[零〇](?![零〇一二两三四五六七八九十百千万\d])/g, '$10')
     .replace(/(\d+)\s*万\s*(\d)\s*千/g, (_m, a: string, b: string) => String(Number(a) * 10000 + Number(b) * 1000))
     .replace(/(\d+)\s*([万千])\s*(\d)(?![\d.,，万千百kKwW])/g,(_m, a: string, u: string, b: string) =>
       String(Number(a) * BUDGET_UNIT[u] + Number(b) * (BUDGET_UNIT[u] / 10))
@@ -181,7 +184,8 @@ export function extractExplicitFacts(text: string): ExplicitFacts {
         const b = tail ?? m;
         if (b) {
           const n = Number(b[1].replace(/[,，]/g, ''));
-          if (Number.isFinite(n) && n > 0) {
+          /* 0 是有效预算（「预算为零」「零预算」的免费活动）：不能用 n>0 吞掉，与 parseBudgetLimit 一致 */
+          if (Number.isFinite(n) && n >= 0) {
             budgetLimit = Math.round(n * (b[2] ? BUDGET_UNIT[b[2]] : 1));
             /* 「3000多」「三千出头」：金额是下限不是上限，只作参考 */
             const approxAbove = /^\s*(?:多|来|出头)/.test(cn.slice(cn.indexOf(b[0]) + b[0].length));

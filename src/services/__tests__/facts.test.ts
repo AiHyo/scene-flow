@@ -62,12 +62,24 @@ describe('extractExplicitFacts：预算', () => {
     expect(f.budgetKind).toBe(kind);
   });
 
-  it.each(['一万个不愿意', '千万别超预算', '预算多给点', '预算砍一半', '人数上限30人', '人数上限是三十个人', '每人100元预算', '人均200'])(
+  it.each(['一万个不愿意', '千万别超预算', '预算多给点', '预算砍一半', '人数上限30人', '人数上限是三十个人', '每人100元预算', '人均200', '买点零食和饮料', '零星几个人'])(
     '不提取（日常口语 / 人数 / 人均）：%s',
     (text) => {
       expect(extractExplicitFacts(text).budgetLimit).toBeNull();
     }
   );
+
+  /* 0 是有效预算（免费活动）：明确说 0 / 零时照常提取，不被 n>0 吞掉 */
+  it.each([
+    ['预算为零', 0, 'hard'],
+    ['预算0元', 0, 'hard'],
+    ['零预算，大家自带零食', 0, 'hard'],
+    ['预算是零，尽量不花钱', 0, 'hard'],
+  ] as const)('%s → %d（%s）', (text, limit, kind) => {
+    const f = extractExplicitFacts(text);
+    expect(f.budgetLimit).toBe(limit);
+    expect(f.budgetKind).toBe(kind);
+  });
 
   it('「20人，3000元以内的预算」逗号照常切分：人数与预算都提取', () => {
     const f = extractExplicitFacts('20人，3000元以内的预算');
