@@ -65,7 +65,10 @@ Not a budget, so `budgetLimit` stays null: 再多加2000, 再省2000, 每人100�
 **Signature**: `resolveSceneStyle(data: ProjectData, override?: string): string` in `src/services/sceneGen.ts`.
 Order: `override` → `scene.style` (picked in the panel) → `requirements.style` → `requirements.visualTheme` → `DEFAULT_SCENE_STYLE` ('现代温馨').
 
-All three places use it: the prompt (`buildScenePrompt`), the `genTask` / `lastReq` snapshot (`useChatActions`), and the "这张效果图对应旧布置要求" comparison (`SceneModule`).
+All three places use it:
+- `submitSceneGeneration`, which sends the result as `options.style`. The backend builds the prompt (see backend `ai-orchestration.md` § Image prompts) and returns it; the frontend has no prompt text.
+- The `genTask` / `lastReq` snapshot (`useChatActions`). It stores the backend-returned `prompt`.
+- The "这张效果图对应旧布置要求" comparison (`SceneModule`).
 
 Wrong: comparing `lastReq.style` (with the default filled in) against raw `scene.style` (empty). This flagged every freshly generated image as stale whenever the user had not picked a style. An empty legacy `lastReq.style` counts as unknown, not changed.
 

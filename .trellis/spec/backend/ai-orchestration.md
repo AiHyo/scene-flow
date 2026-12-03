@@ -4,9 +4,28 @@ Established in task `11-24-ai-orchestration`. Rationale: that task's `design.md`
 
 ## Ownership
 
-- **The backend owns every prompt.** Templates live in `backend/app/ai/prompts/` (`system.md`, `role.md`, `modes/*.md`, `fragments.toml` with `${name}` placeholders). The frontend sends data only: project snapshot, user text, options, and catalog hints as structured fields.
+- **The backend owns every prompt, chat and image alike.** Templates live in `backend/app/ai/prompts/` (`system.md`, `role.md`, `modes/*.md`, `fragments.toml` with `${name}` placeholders, plus `image.toml`, see below). The frontend sends data only: project snapshot, user text, options, and catalog hints as structured fields.
 - Request models for AI endpoints use `extra="forbid"`: a client sending `messages`, `system` or `model` gets 422. Never add a field that lets the client inject instructions or pick a model.
 - Assembly (`app/ai/assemble.py`) works on the raw snapshot dicts and reproduces JavaScript semantics (`undefined`, truthiness, `Math.round`, number printing). Keep that when editing; `tests/test_assemble_golden.py` compares against 45 captured cases from the original frontend. A deliberate behaviour change goes into `INTENTIONAL_CHANGES` with a reason, never by re-capturing the golden file.
+
+## Image prompts (vision, scene generation)
+
+From task `12-02-image-prompts-backend`. Until then the frontend built both prompts and the backend forwarded any `prompt` / `question` to paid models.
+
+- **Contract.**
+  - `POST /ai/vision/request {url}`: the question is fixed on the server.
+  - `POST /ai/scene/submit {project, options: {style, density, tags, extra}, image_list, resolution, aspect_ratio}` returns `{task_id, task_status, prompt}`.
+  - Both request models use `extra="forbid"`, including the nested `options`, so the old fields return 422.
+  - `options.style` arrives already resolved: the frontend `resolveSceneStyle` also drives the "requirements changed" banner, so the rule is not duplicated in Python.
+- **Wording lives in `app/ai/prompts/image.toml`. Assembly lives in `app/ai/scene_prompt.py`** (`build_scene_prompt`, `vision_question`).
+  - `image.toml` is deliberately **not** in `template_files()`, so editing it does not change the chat `PROMPT_VERSION` and does not require a chat live eval.
+  - It is locked instead by `tests/test_scene_prompt_golden.py`: 26 cases captured from the original TS at `b4a1534`.
+  - Wording changes still need a real image run against CPA (user rule), not just the golden test.
+- **Project values are clipped while the prompt is built**, while `options` is length-validated with 422.
+  - Limits: 100 characters for headcount, region, budget, visual theme and material name/qty; 300 for `otherNeeds` / `avoid`; at most 30 ready materials.
+  - Without clipping, the 256 KB snapshot limit was the only bound, and a client could paste a replacement prompt into `requirements.avoid`.
+  - The project fields are not rejected because `otherNeeds` legitimately grows over a chat.
+- The scene snapshot leaves out `chatLog` / `ui` / `pendingConfirm`; long chats would otherwise hit 413.
 
 ## Changing prompts (user rule: CI never calls models)
 

@@ -53,7 +53,7 @@ flowchart LR
     A --> M[(MinIO 对象存储)]
 ```
 
-- **提示词归后端所有**：前端不再包含任何提示词，请求里不能携带 `messages` / `model`；后端按模式组装提示词并选择模型，密钥只存在于服务端。
+- **提示词归后端所有**：前端不包含任何提示词，对话、识图、生图三条链路都只发送数据。对话请求不能携带 `messages` / `model`；识图只提交图片地址，问题固定在后端；生图提交项目快照与布置选项（风格、布置程度、元素标签、补充说明），由后端组装提示词并随响应返回，请求里带 `question` / `prompt` 一律 422。模型由后端选择，密钥只存在于服务端。
 - 生图与识图为异步任务：状态落库（`ai_task`），前端轮询，生成的图片转存到 MinIO，避免上游临时链接过期。
 
 ### AI 编排工程要点
@@ -223,6 +223,8 @@ cd backend
 uv run python -m evals.run --live          # 只重跑部分用例：--only chat-overspent theme-verbatim
 # 3. 连同 docs/evals/ 一起提交；CI 回放录制结果，不调用模型
 ```
+
+识图问题与生图提示词在 `backend/app/ai/prompts/image.toml`，不计入对话提示词版本；生图组装由 golden 测试（`tests/test_scene_prompt_golden.py`，从原前端实现截获）逐字锁定，改措辞需同步更新该测试并用真实模型复测生图。
 
 ## 路线图
 
