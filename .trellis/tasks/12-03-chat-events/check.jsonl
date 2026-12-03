@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/ai-orchestration.md", "reason": "Prompt ownership, golden-port rules, evals"}
+{"file": ".trellis/spec/backend/testing.md", "reason": "pytest against real Postgres"}
+{"file": ".trellis/spec/frontend/ai-output-and-facts.md", "reason": "Chat output parsing and display rules"}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "useAssistantChat and hook rules"}
