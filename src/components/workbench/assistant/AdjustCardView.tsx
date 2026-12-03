@@ -55,6 +55,8 @@ export default function AdjustCardView({
     if (!syncScope.restricted || syncScope.allowed.includes('copies')) syncNames.push('文案');
   }
   const hasColorSync = syncNames.length > 0;
+  /* 模型给的待确认项 + 程序对流程的校验提示（缺时长 / 重叠 / 超总时长），同一位置展示 */
+  const pendingLines = [...new Set([...card.pending, ...(card.scheduleNotes ?? [])])];
   return (
     <div className="mt-3 overflow-hidden rounded-xl border border-primary/35 bg-card shadow-md">
       <div className="flex items-center gap-2 border-b bg-primary/5 px-3.5 py-2.5">
@@ -151,12 +153,12 @@ export default function AdjustCardView({
             ))}
           </div>
         )}
-        {card.pending.length > 0 && (
+        {pendingLines.length > 0 && (
           <div>
             <p className="mb-1 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               <Clock3 className="h-3 w-3" /> 尚需确认
             </p>
-            {card.pending.map((x) => (
+            {pendingLines.map((x) => (
               <p key={x} className="text-xs leading-relaxed text-muted-foreground">{x}</p>
             ))}
           </div>

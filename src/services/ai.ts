@@ -8,7 +8,6 @@ import type {
   Direction,
   InspirationEntry,
   ProjectData,
-  SchedulePatchItem,
 } from '@/types/types';
 
 /**
@@ -18,7 +17,8 @@ import type {
  */
 export type AiMode = 'chat' | 'directions' | 'theme' | 'scheme' | 'copies';
 
-/** 候选方向字段级校验：字段超长/含协议分隔符/串列的直接丢弃，防止「方向名串入预算字段」类脏数据写入 */
+/** 候选方向字段级校验：字段超长/含协议分隔符/串列的直接丢弃，防止「方向名串入预算字段」类脏数据写入。
+ * 用于结构化方向生成（/plan/directions）；对话里的「建议方向：」行由后端同一规则的 Python 版解析（chat_events.py） */
 export function sanitizeDirection(d: unknown, genId: () => string): Direction | null {
   if (!d || typeof d !== 'object') return null;
   const x = d as Record<string, unknown>;
@@ -40,65 +40,34 @@ export function sanitizeDirection(d: unknown, genId: () => string): Direction | 
   return { id: genId(), name, style, highlights, difficulty: difficulty ?? undefined, budgetLevel: budgetLevel ?? undefined, note };
 }
 
-/** 中文数字列表容错（规则 10 的补充）：模型在长文回复中常用「方向一/方案二：名称 描述…」自然列表，
- * 而非协议行；此处把每段提取为 名称/风格/取舍说明，仍经 sanitizeDirection 校验后才可写入候选方向 */
-const CN_LIST_MARKS = [
-  ...['一', '二', '三', '四', '1', '2', '3', '4'].flatMap((n) => [`方向${n}`, `方案${n}`, `选项${n}`]),
-];
-
-function parseChineseListDirections(text: string, genId: () => string): Direction[] {
-  const hits: { start: number; bodyStart: number; mark: string }[] = [];
-  for (const mk of CN_LIST_MARKS) {
-    const re = new RegExp(`${mk}[：:]`, 'g');
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-      hits.push({ start: m.index, bodyStart: m.index + mk.length + 1, mark: mk });
-    }
-  }
-  hits.sort((a, b) => a.start - b.start);
-  const out: Direction[] = [];
-  for (let i = 0; i < hits.length; i++) {
-    const end = i + 1 < hits.length ? hits[i + 1].start : text.length;
-    const seg = text.slice(hits[i].bodyStart, end).trim();
-    const firstLine = (seg.split('\n')[0] ?? '').trim();
-    /* 名称：段首短语（空格/逗号前截止）；note：优先截取「适合…」取舍句，退化取首句 */
-    const nameM = firstLine.match(/^([^\s，,。；;|]{2,12})/);
-    if (!nameM) continue;
-    const name = nameM[1].trim();
-    const fitM = seg.match(/适合[^\n。]{4,60}/);
-    const noteSrc = fitM ? fitM[0] : firstLine.slice(name.length).replace(/^[\s，,。；;：:-]+/, '').slice(0, 60);
-    /* 风格：名称已含主题词时直接沿用（≤8 字即合法风格）；否则取描述首短句，再退化用方向词 */
-    let style = name.length <= 8 ? name : name.slice(0, 8);
-    const descRest = firstLine.slice(name.length).replace(/^[\s，,。；;：:-]+/, '');
-    const styleM = descRest.match(/^([^，,。；;\s]{2,8})/);
-    if (styleM && !styleM[1].includes('把') && !styleM[1].includes('用') && !styleM[1].includes('做')) {
-      style = styleM[1];
-    }
-    const d = sanitizeDirection({ name, style, note: noteSrc.trim() }, genId);
-    if (d && !out.some((o) => o.name === d.name)) out.push(d);
-    if (out.length >= 4) break;
-  }
-  return out;
+/** 对话流在 [DONE] 前附带的结构化事件：后端解析完整回复得到（backend/app/ai/chat_events.py）。
+ * 调整卡与候选方向只以它为准；流中断时没有事件，也就不出卡（绝不基于半截文本建卡）。 */
+export interface ChatEvents {
+  adjust: Omit<AdjustCard, 'status'> | null;
+  directions: Direction[];
 }
 
-/** 从 AI 回复中解析「建议方向：名称|风格|说明」结构化行（规则 10），供候选方向区承接 */
-export function parseSuggestedDirections(text: string, genId: () => string): Direction[] {
-  /* 兼容 3 段与 5 段：名称|风格|说明 或 名称|风格|难度|预算压力|说明 */
-  const re = /建议方向[：:]\s*([^|\n]+)\|([^|\n]+)(?:\|([^|\n]+)\|([^|\n]+))?\|([^\n]+)/g;
-  const out: Direction[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    const raw =
-      m[3] && m[4]
-        ? { name: m[1], style: m[2], difficulty: m[3], budgetLevel: m[4], note: m[5] }
-        : { name: m[1], style: m[2], note: m[5] };
-    /* 每段独立校验：名称/风格超长或残留协议符的段落丢弃，不再整行写入 */
-    const d = sanitizeDirection(raw, genId);
-    if (d) out.push(d);
-  }
-  /* 协议行未命中：兼容模型自然输出的「方向一/方案二：…」中文列表（截名称与取舍说明，同样过校验） */
-  if (out.length === 0) return parseChineseListDirections(text, genId);
-  return out;
+/** 事件帧的最小形状校验（后端已清洗字段；这里只防协议错位导致渲染崩溃） */
+function toChatEvents(raw: unknown): ChatEvents | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const x = raw as { adjust?: unknown; directions?: unknown };
+  const a = x.adjust as Omit<AdjustCard, 'status'> | null | undefined;
+  const adjust =
+    a && typeof a === 'object' && typeof a.change === 'string' && a.plan && typeof a.plan === 'object'
+      ? {
+          ...a,
+          affects: Array.isArray(a.affects) ? a.affects : [],
+          keep: Array.isArray(a.keep) ? a.keep : [],
+          pending: Array.isArray(a.pending) ? a.pending : [],
+          manualWarn: Array.isArray(a.manualWarn) ? a.manualWarn : [],
+        }
+      : null;
+  const directions = Array.isArray(x.directions)
+    ? (x.directions as Direction[]).filter(
+        (d) => !!d && typeof d === 'object' && typeof d.id === 'string' && typeof d.name === 'string' && typeof d.style === 'string'
+      )
+    : [];
+  return { adjust, directions };
 }
 
 export interface AiChatResult {
@@ -106,6 +75,8 @@ export interface AiChatResult {
   text: string;
   /** JSON 模式下解析出的结构（解析失败为 null） */
   json: unknown | null;
+  /** chat 模式：流末尾的结构化事件（无调整卡/方向、或流中断时为 null） */
+  events: ChatEvents | null;
 }
 
 /** 回复详略三档（只影响下次自由讨论表达详略，不改历史，不影响结构化任务完整输出） */
@@ -161,7 +132,8 @@ function projectSnapshot(project: ProjectData): ProjectData {
   return { ...rest, chatLog };
 }
 
-/** 调用 AI 策划：chat 为流式对话（协议行由调用方解析），其余模式返回后端校验过的结构化结果。
+/** 调用 AI 策划：chat 为流式对话（文本逐段回调，调整卡/候选方向由后端解析后随流末事件返回），
+ * 其余模式返回后端校验过的结构化结果。
  * vision 为独立图像理解服务对场地照片的真实识别结果。 */
 export async function aiChat(
   mode: AiMode,
@@ -178,11 +150,12 @@ export async function aiChat(
       method: 'POST',
       body: JSON.stringify({ project: snapshot, userText, nickname: opts?.nickname || undefined }),
     });
-    return { text: JSON.stringify(res.data), json: res.data };
+    return { text: JSON.stringify(res.data), json: res.data, events: null };
   }
 
   const region = (project.requirements?.region?.value as string | undefined) ?? null;
   let acc = '';
+  let events: ChatEvents | null = null;
   await sendStreamRequest({
     functionUrl: apiUrl('/api/v1/ai/plan/chat'),
     requestBody: {
@@ -201,6 +174,10 @@ export async function aiChat(
       if (data === '[DONE]') return;
       try {
         const parsed = JSON.parse(data);
+        if (parsed && typeof parsed === 'object' && 'sceneflow' in parsed) {
+          events = toChatEvents(parsed.sceneflow);
+          return;
+        }
         const chunk = parsed.choices?.[0]?.delta?.content ?? '';
         if (chunk) {
           acc += chunk;
@@ -217,161 +194,7 @@ export async function aiChat(
   if (!acc.trim()) {
     throw new Error('AI 未返回内容，请稍后重试');
   }
-  return { text: acc, json: null };
-}
-
-/** 从回复中提取「调整建议」围栏块：```调整建议 {...}```（sourceText 为触发本次建议的用户原文，供应用端范围校验） */
-export function parseAdjustCard(text: string, sourceText?: string): Omit<AdjustCard, 'status'> | null {
-  const m = text.match(/```调整建议\s*\n([\s\S]*?)```/);
-  if (!m) return null;
-  try {
-    const raw = JSON.parse(m[1].trim());
-    if (!raw || typeof raw.change !== 'string' || !raw.plan) return null;
-    return {
-      change: raw.change,
-      affects: Array.isArray(raw.affects) ? raw.affects.filter((x: unknown) => typeof x === 'string') : [],
-      keep: Array.isArray(raw.keep) ? raw.keep.filter((x: unknown) => typeof x === 'string') : [],
-      pending: Array.isArray(raw.pending) ? raw.pending.filter((x: unknown) => typeof x === 'string') : [],
-      manualWarn: Array.isArray(raw.manualWarn) ? raw.manualWarn.filter((x: unknown) => typeof x === 'string') : [],
-      plan: sanitizeAdjustPlan(raw.plan),
-      sourceText: sourceText?.trim() || undefined,
-    };
-  } catch {
-    return null;
-  }
-}
-
-/** 短字段清洗：去首尾空白、限长、剔除整段指令/操作说明式文本（含句号、分号、引号、换行、协议符） */
-function shortField(v: unknown, max: number): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const s = v.trim().replace(/\s*\n\s*/g, ' ');
-  if (!s || s.length > max) return undefined;
-  /* 指令性文本特征：句中带句号/分号/冒号指令/引号或「保留/采用/不修改/保持不变」等操作词 → 拒绝写入短字段 */
-  if (/[。；;“”"'|｜]/.test(s) || /(保留|采用|不变|不修改|不改动|改为|替换成)[^，,]{4,}/.test(s)) return undefined;
-  return s;
-}
-
-/** plan 字段防御性清洗：新补丁协议（字段级），越界/含指令文本的字段一律丢弃不写入 */
-function sanitizeAdjustPlan(p: Record<string, unknown> | undefined): AdjustCard['plan'] {
-  if (!p || typeof p !== 'object') return {};
-  const out: AdjustCard['plan'] = {};
-  const strArr = (v: unknown, itemMax = 40): string[] | undefined => {
-    if (v == null) return undefined;
-    if (Array.isArray(v)) {
-      const a = v
-        .filter((x): x is string => typeof x === 'string')
-        .map((x) => x.trim())
-        .filter((x) => x !== '' && x.length <= itemMax && !/[|｜{}"]/.test(x));
-      return a.length > 0 ? a : undefined;
-    }
-    if (typeof v === 'string') {
-      const a = v.split(/[、，,;；/\n]+/).map((x) => x.trim()).filter((x) => x !== '' && x.length <= itemMax);
-      return a.length > 0 ? a : undefined;
-    }
-    return undefined;
-  };
-  /* 兼容：模型若仍输出旧协议 schedule 完整数组，按「未指定字段级补丁」整体丢弃（应用端绝不整套替换） */
-  if (p.visualTheme != null) {
-    const vt = shortField(p.visualTheme, 24);
-    if (vt) out.visualTheme = vt;
-  }
-  const th = p.theme as Record<string, unknown> | undefined;
-  if (th && typeof th === 'object') {
-    const t: NonNullable<AdjustCard['plan']['theme']> = {};
-    if (typeof th.name === 'string') {
-      const n = shortField(th.name, 20);
-      if (n) t.name = n;
-    }
-    /* slogan/highlights 支持明确清空（null/空串） */
-    if (th.slogan === null || th.slogan === '') t.slogan = null;
-    else if (typeof th.slogan === 'string') {
-      const s = shortField(th.slogan, 24);
-      if (s) t.slogan = s;
-    }
-    const hl = strArr(th.highlights, 16);
-    if (hl) t.highlights = hl;
-    if (Object.keys(t).length > 0) out.theme = t;
-  }
-  /* schedulePatch：每项必须有定位键（id 或 name），只保留显式提供的字段（undefined=不动；null/空串=明确清空） */
-  if (Array.isArray(p.schedulePatch)) {
-    const list: SchedulePatchItem[] = [];
-    for (const item of p.schedulePatch) {
-      if (!item || typeof item !== 'object') continue;
-      const x = item as Record<string, unknown>;
-      const id = typeof x.id === 'string' && x.id.trim() ? x.id.trim() : undefined;
-      const name = typeof x.name === 'string' && x.name.trim() ? x.name.trim() : undefined;
-      if (!id && !name) continue;
-      const pi: SchedulePatchItem = { ...(id ? { id } : {}), ...(name ? { name } : {}) };
-      for (const f of ['time', 'duration', 'note', 'rename'] as const) {
-        const v = x[f];
-        if (v === null || v === '') {
-          (pi as Record<string, unknown>)[f] = null; /* 明确清空 */
-        } else if (typeof v === 'string' && v.trim()) {
-          const s = v.trim().slice(0, f === 'note' ? 60 : 20);
-          (pi as Record<string, unknown>)[f] = s;
-        }
-        /* undefined → 不写入该字段 = 保持原值 */
-      }
-      if (Object.keys(pi).length > Object.keys({ ...(id ? { id } : {}), ...(name ? { name } : {}) }).length) list.push(pi);
-    }
-    if (list.length > 0) out.schedulePatch = list;
-  }
-  if (Array.isArray(p.scheduleAdd)) {
-    const list = p.scheduleAdd
-      .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as Record<string, unknown>).name === 'string' && String((x as Record<string, unknown>).name).trim() !== '')
-      .map((x) => ({
-        name: String(x.name).trim().slice(0, 20),
-        time: typeof x.time === 'string' ? x.time.trim().slice(0, 8) : '',
-        duration: typeof x.duration === 'string' ? x.duration.trim().slice(0, 16) : '',
-        note: typeof x.note === 'string' ? x.note.trim().slice(0, 60) : '',
-      }));
-    if (list.length > 0) out.scheduleAdd = list;
-  }
-  const srn = strArr(p.scheduleRemoveNames, 20);
-  if (srn) out.scheduleRemoveNames = srn;
-  if (Array.isArray(p.budgetAdd)) {
-    const list = p.budgetAdd
-      .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as Record<string, unknown>).name === 'string' && String((x as Record<string, unknown>).name).trim() !== '' && String((x as Record<string, unknown>).name).length <= 20)
-      .map((x) => ({
-        name: String(x.name).trim(),
-        qty: Number(x.qty) || 1,
-        /* null=待询价（不编造数字）；0=明确免费；数字=明确单价 */
-        unitPrice: x.unitPrice == null ? null : Number(x.unitPrice) || 0,
-      }));
-    if (list.length > 0) out.budgetAdd = list;
-  }
-  const rn = strArr(p.budgetRemoveNames, 20);
-  if (rn) out.budgetRemoveNames = rn;
-  if (Array.isArray(p.materialsAdd)) {
-    const list = p.materialsAdd
-      .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as Record<string, unknown>).name === 'string' && String((x as Record<string, unknown>).name).trim() !== '' && String((x as Record<string, unknown>).name).length <= 20)
-      .map((x) => ({
-        category: typeof x.category === 'string' && x.category.trim() ? x.category.trim().slice(0, 8) : '其他',
-        name: String(x.name).trim(),
-        qty: x.qty == null ? '' : String(x.qty).slice(0, 12),
-      }));
-    if (list.length > 0) out.materialsAdd = list;
-  }
-  const mn = strArr(p.materialsRemoveNames, 20);
-  if (mn) out.materialsRemoveNames = mn;
-  const st = strArr(p.sceneTags, 16);
-  if (st) out.sceneTags = st;
-  if (p.sceneStyle != null) {
-    const s = shortField(p.sceneStyle, 20);
-    if (s) out.sceneStyle = s;
-  }
-  if (typeof p.sceneExtra === 'string' && p.sceneExtra.trim()) {
-    /* 长说明不半句硬截断：超长时在句读边界（。！；；，、）收口，截断必落在标点之后 */
-    const raw = p.sceneExtra.trim().replace(/\s*\n\s*/g, ' ');
-    let s = raw;
-    if (raw.length > 160) {
-      const head = raw.slice(0, 160);
-      const cut = Math.max(head.lastIndexOf('。'), head.lastIndexOf('！'), head.lastIndexOf('；'), head.lastIndexOf('，'), head.lastIndexOf('、'));
-      s = cut >= 60 ? head.slice(0, cut + 1) : head;
-    }
-    if (s) out.sceneExtra = s;
-  }
-  return out;
+  return { text: acc, json: null, events };
 }
 
 /** 从正文里剥离调整建议围栏块（卡片渲染代替原文） */

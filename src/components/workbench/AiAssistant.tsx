@@ -32,7 +32,7 @@ export interface AiAssistantProps {
   onAdjust?: (
     card: AdjustCard,
     action: 'apply' | 'skip' | 'edit'
-  ) => Promise<{ ok: boolean; modules: Array<'plan' | 'scene' | 'budget'>; failed?: string[]; undoneFields?: string[] }>;
+  ) => Promise<{ ok: boolean; modules: Array<'plan' | 'scene' | 'budget'>; failed?: string[]; undoneFields?: string[]; notes?: string[] }>;
   /** 对话中明确请求生成完整方案：返回 true 表示已由方案模块接手（同一生成流程与忙碌锁） */
   onSchemeGen?: (text: string) => boolean;
   /** 对话中明确请求单独生成文案（不重写方案其余部分）：复用文案按钮同一流程 */

@@ -152,3 +152,102 @@ export function scheduleRange<T extends ScheduleDurItem>(items: T[]): { start: s
   if (total <= 0) return null;
   return { start: minToHHmm(start), end: minToHHmm(cur), totalMin: total };
 }
+
+/** 用户明确的活动总时长（「活动全程2小时」「整场 90 分钟」）：方案生成与调整卡校验共用同一提取。
+ * 来源为需求摘要的「其他需求」（对话里说的时长由 factsMerge 并入该字段）。 */
+export function explicitDurationTarget(text: string | null | undefined): { label: string; minutes: number } | null {
+  const dm = /(?:活动|全程|整场)[^。；，\n]*?(\d+(?:\.\d+)?)\s*(?:个?小时|分钟)/.exec(text ?? '');
+  if (!dm) return null;
+  const minutes = parseDurToMin(dm[0]);
+  return minutes != null ? { label: dm[0], minutes } : null;
+}
+
+/** 环节开始时间（「14:00」「14:00-14:30」「9：30」取开头）→ 分钟数；无法识别为 null */
+function startMin(t: string | null | undefined): number | null {
+  const m = /^(\d{1,2})[:：](\d{2})/.exec((t ?? '').trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h > 23 || mi > 59 ? null : h * 60 + mi;
+}
+
+function durLabel(min: number): string {
+  if (min < 60) return `${min} 分钟`;
+  const h = Math.floor(min / 60);
+  const rest = min % 60;
+  return rest === 0 ? `${h} 小时` : `${h} 小时 ${rest} 分钟`;
+}
+
+type CheckItem = ScheduleDurItem & { id?: string };
+
+/** 按开始时间稳定排序；无可识别时间的环节保持原相对顺序排在末尾 */
+export function sortByStartTime<T extends CheckItem>(items: T[]): T[] {
+  const timed = items.filter((it) => startMin(it.time) != null);
+  const untimed = items.filter((it) => startMin(it.time) == null);
+  return [...timed.sort((a, b) => (startMin(a.time) as number) - (startMin(b.time) as number)), ...untimed];
+}
+
+/** 排序后相邻且时间重叠的环节对：前一环节开始 + 时长 > 后一环节开始，或同一时刻开始 */
+function overlapPairs<T extends CheckItem>(sorted: T[]): Array<{ a: T; b: T; sa: number; sb: number; dur: number | null }> {
+  const out: Array<{ a: T; b: T; sa: number; sb: number; dur: number | null }> = [];
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    const sa = startMin(a.time);
+    const sb = startMin(b.time);
+    if (sa == null || sb == null) continue;
+    const dur = parseDurToMin(a.duration);
+    if (sa === sb || (dur != null && dur > 0 && sa + dur > sb)) out.push({ a, b, sa, sb, dur });
+  }
+  return out;
+}
+
+const itemKey = (it: CheckItem) => it.id || it.name || '';
+const pairKey = (a: CheckItem, b: CheckItem) => `${itemKey(a)}\u0000${itemKey(b)}`;
+
+/**
+ * 调整卡改动流程后的程序化校验（卡片确认前的预览与实际写入走同一函数，保证「卡片展示 = 实际写入」）：
+ * - 按开始时间重排（新增环节不再一律追加到末尾）；
+ * - 新增环节缺时长 / 缺开始时间（只能排在末尾）、调整后新出现的相邻时间重叠、总时长超出用户明确时长 → 返回待确认说明。
+ * 不自动压缩或改时间（那是方案生成的职责），只如实提示，不阻止应用。
+ * prev 与 next 的条目以 id（缺失时用名称）对应：prev 里没有的就是本次新增。
+ */
+export function checkScheduleAfterAdjust<T extends CheckItem>(
+  prev: T[],
+  next: T[],
+  target: { label: string; minutes: number } | null
+): { items: T[]; notes: string[] } {
+  const items = sortByStartTime(next);
+  const notes: string[] = [];
+  const prevKeys = new Set(prev.map(itemKey));
+  const anyTimed = items.some((it) => startMin(it.time) != null);
+  for (const it of items) {
+    if (prevKeys.has(itemKey(it))) continue;
+    const d = parseDurToMin(it.duration);
+    const noDur = d == null || d <= 0;
+    /* 没有可识别开始时间的新增环节只能排在末尾：如实告诉用户，避免「卡片说排进流程、实际在最后」 */
+    const noStart = anyTimed && startMin(it.time) == null;
+    const name = it.name ?? '';
+    if (noStart) notes.push(`新增环节「${name}」开始时间${noDur ? '和时长' : ''}待定，暂排在流程末尾`);
+    else if (noDur) notes.push(`新增环节「${name}」时长待定`);
+  }
+  /* 调整前就重叠的相邻对不重复提示（不是本次调整造成的） */
+  const before = new Set(overlapPairs(sortByStartTime(prev)).map(({ a, b }) => pairKey(a, b)));
+  for (const { a, b, sa, sb, dur } of overlapPairs(items)) {
+    if (before.has(pairKey(a, b))) continue;
+    /* 时间按解析出的开始时刻展示（「14:00-14:30」「9：30」统一成 HH:mm），避免「14:00-14:30 起 30 分钟」 */
+    const span = dur != null && dur > 0 ? `${minToHHmm(sa)} 起 ${durLabel(dur)}` : `${minToHHmm(sa)} 开始`;
+    notes.push(`「${a.name ?? ''}」（${span}）与「${b.name ?? ''}」（${minToHHmm(sb)} 开始）时间重叠`);
+  }
+  if (target && target.minutes > 0) {
+    let total = 0;
+    for (const it of items) {
+      const d = parseDurToMin(it.duration);
+      if (d != null && d > 0) total += d;
+    }
+    if (total > target.minutes) {
+      notes.push(`调整后流程总时长约 ${durLabel(total)}，超过「${target.label}」的明确要求，需要你取舍（缩短或删减环节）`);
+    }
+  }
+  return { items, notes };
+}

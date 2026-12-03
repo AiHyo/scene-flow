@@ -1,5 +1,4 @@
 import { INSPIRATIONS } from '@/data/inspiration';
-import { parseSuggestedDirections } from '@/services/ai';
 import {
   DETAIL_INDEX,
   DETAIL_OPTIONS,
@@ -191,13 +190,12 @@ describe('sanitizeReply（模型回复兜底清理）', () => {
     expect(out).not.toMatch(/\n{3,}/);
   });
 
-  it('清理后 parseSuggestedDirections 解析出 3 个方向且字段不串位', () => {
-    let n = 0;
-    const ds = parseSuggestedDirections(sanitizeReply(reply), () => `d${++n}`);
-    expect(ds.map((d) => [d.name, d.style, d.note, d.budgetLevel])).toEqual([
-      ['茶歇轻互动', '自在聊天', '难度低，最省体力', undefined],
-      ['桌面手作', '安静动手', '难度中，成品可带走', undefined],
-      ['看展再小聚', '自由漫游', '难度中，需步行转场', undefined],
+  it('清理后协议行仍各占一行（方向解析已移到后端：backend/tests/golden/chat_events_cases.json 覆盖同一样例）', () => {
+    const lines = sanitizeReply(reply).split('\n').filter((l) => l.startsWith('建议方向：'));
+    expect(lines).toEqual([
+      '建议方向：茶歇轻互动|自在聊天|难度低，最省体力',
+      '建议方向：桌面手作|安静动手|难度中，成品可带走',
+      '建议方向：看展再小聚|自由漫游|难度中，需步行转场',
     ]);
   });
 

@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { useRef } from 'react';
 import { toast } from 'sonner';
 import type { AiAssistantProps } from '@/components/workbench/AiAssistant';
+import { nextScheduleNotes } from '@/services/adjustApply';
 import type { AdjustCard } from '@/types/types';
 
 /** AI 伙伴调整建议卡的确认 / 暂不 / 再改一下动作（写入由 Workbench 的 onAdjust 完成） */
@@ -64,6 +65,8 @@ export function useAdjustCardAction({
         adjustCard: {
           ...card,
           status: 'applied',
+          /* 流程提示换成实际写入时的校验结果（与预览同一计算；重试时与前次合并，本次未处理流程时保留原提示） */
+          scheduleNotes: nextScheduleNotes(card, r.notes),
           undoneFields: remain ? r.undoneFields : undefined,
           failReason: remain ? (r.failed ?? []).join('、') : undefined,
         },

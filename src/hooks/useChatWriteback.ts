@@ -74,11 +74,11 @@ export function useChatWriteback({
   const applyAdjust = useCallback(
     async (
       card: AdjustCard
-    ): Promise<{ ok: boolean; modules: Array<'plan' | 'scene' | 'budget'>; failed?: string[]; undoneFields?: string[] }> => {
+    ): Promise<{ ok: boolean; modules: Array<'plan' | 'scene' | 'budget'>; failed?: string[]; undoneFields?: string[]; notes?: string[] }> => {
       if (!data) return { ok: false, modules: [], failed: ['数据未加载'] };
       const outcome = computeAdjust(data, card);
       if ('result' in outcome) return outcome.result;
-      const { nextData, modules, failed, undoneFields } = outcome;
+      const { nextData, modules, failed, undoneFields, notes } = outcome;
       /* 确认类写入必须等持久化真正完成才算成功：失败/被中断时成果保持原样，卡片可重试（幂等不重复写入） */
       setData(nextData);
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -95,6 +95,7 @@ export function useChatWriteback({
         modules,
         failed: failed.length > 0 ? failed : undefined,
         undoneFields,
+        notes,
       };
     },
     [data, persist, title]

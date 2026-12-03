@@ -1,8 +1,9 @@
 import { applySchedulePatch, checkOrig, locateKey, normName, normTime } from '@/services/adjustPatch';
 import { extractScope, type ScopeModule } from '@/services/facts';
 import { ensureIds } from '@/services/normalize';
+import { checkScheduleAfterAdjust, explicitDurationTarget } from '@/services/scheduleCheck';
 import { normalizeTags } from '@/services/sceneTags';
-import type { AdjustCard, ProjectData } from '@/types/types';
+import type { AdjustCard, ProjectData, ScheduleItem } from '@/types/types';
 
 /** 调整卡写入结果（Workbench onAdjust 的返回形状） */
 export type AdjustResult = {
@@ -10,6 +11,8 @@ export type AdjustResult = {
   modules: Array<'plan' | 'scene' | 'budget'>;
   failed?: string[];
   undoneFields?: string[];
+  /** 流程校验提示（缺时长 / 重叠 / 超总时长）：写入卡片「尚需确认」，与确认前预览同源 */
+  notes?: string[];
 };
 
 /** computeAdjust 的纯计算结果：result = 不写入、直接返回给调用方；否则为待持久化的新数据 */
@@ -20,6 +23,8 @@ export type AdjustOutcome =
       modules: Array<'plan' | 'scene' | 'budget'>;
       failed: string[];
       undoneFields: string[];
+      /** 流程校验提示；undefined 表示本次没有处理流程（重试只跑其他模块时保留卡片原提示） */
+      notes?: string[];
     };
 
 /* ---- 调整卡写入辅助（组件内纯函数，闭包无状态） ---- */
@@ -117,6 +122,79 @@ export const SCOPE_LABEL: Record<ScopeModule, string> = {
   tasks: '任务',
 };
 
+const hasSchedulePlan = (plan: AdjustCard['plan']) => !!(plan.schedulePatch || plan.scheduleAdd || plan.scheduleRemoveNames);
+
+/**
+ * 流程部分的写入计算（computeAdjust 与卡片预览 adjustScheduleNotes 共用）：
+ * 删除 → 字段补丁 → 新增，然后按开始时间重排并校验（checkScheduleAfterAdjust）。
+ * retry 非空表示重试未完成项：找不到要删的环节视为前次已删成功，不再报失败。
+ */
+export function applySchedulePlan(
+  data: ProjectData,
+  plan: AdjustCard['plan'],
+  retry: ReadonlySet<string>
+): { next: ScheduleItem[]; touched: boolean; idBackfilled: boolean; failed: string[]; notes: string[] } {
+  const raw = data.schedule ?? [];
+  const cur = ensureIds(raw); /* 历史缺 ID 数据补齐一次并稳定保存（不每次生成新 id） */
+  let next = cur;
+  /* id 补齐单独算持久化数据（稳定落库），但不算「模块成功」——没有实际内容变更不能标已应用 */
+  const idBackfilled = raw.some((it, i) => cur[i] !== it);
+  const failed: string[] = [];
+  let touched = false;
+  if (plan.scheduleRemoveNames) {
+    for (const name of plan.scheduleRemoveNames) {
+      const hitIdx = next.findIndex((it) => normName(it.name) === normName(name));
+      if (hitIdx >= 0) {
+        next = next.filter((_, i) => i !== hitIdx);
+        touched = true;
+      } else if (retry.size === 0) {
+        failed.push(`未找到「${name}」环节，未删除`);
+      } /* 重试中找不到 = 前次已删成功，静默跳过 */
+    }
+  }
+  if (plan.schedulePatch && plan.schedulePatch.length > 0) {
+    const r = applySchedulePatch(next, plan.schedulePatch);
+    if (r.next !== next) touched = true;
+    next = r.next;
+    failed.push(...r.failures);
+  }
+  if (plan.scheduleAdd) {
+    for (const s of plan.scheduleAdd) {
+      if (next.some((it) => normName(it.name) === normName(s.name))) continue; /* 同名不重复新增 */
+      next = [
+        ...next,
+        {
+          id: `adj-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+          name: s.name,
+          time: normTime(s.time ?? ''),
+          duration: s.duration ?? '',
+          note: s.note ?? '',
+        },
+      ];
+      touched = true;
+    }
+  }
+  if (!touched) return { next, touched, idBackfilled, failed, notes: [] };
+  const checked = checkScheduleAfterAdjust(cur, next, explicitDurationTarget(data.requirements?.otherNeeds));
+  return { next: checked.items, touched, idBackfilled, failed, notes: checked.notes };
+}
+
+/** 卡片确认前展示的流程提示（新增缺时长 / 时间重叠 / 超出明确总时长）：与应用时同一计算 */
+export function adjustScheduleNotes(data: ProjectData, plan: AdjustCard['plan']): string[] {
+  return hasSchedulePlan(plan) ? applySchedulePlan(data, plan, new Set()).notes : [];
+}
+
+/**
+ * 应用后卡片上保留的流程提示：首次应用用实际写入的结果替换确认前的预览；
+ * 重试未完成项（卡片已是 applied）时与前次提示合并——前次写入的改动仍在流程里，提示依然成立；
+ * notes 为 undefined（本次没处理流程）时保留原提示。
+ */
+export function nextScheduleNotes(card: AdjustCard, notes: string[] | undefined): string[] | undefined {
+  if (notes === undefined) return card.scheduleNotes;
+  if (card.status === 'applied') return [...new Set([...(card.scheduleNotes ?? []), ...notes])];
+  return notes;
+}
+
 /** 调整建议卡确认：只写入本次受影响内容（精准合并，不整套重写）；
  * 涉及布置要求变更时旧效果图保留并标记 stale（对应调整前要求），不自动生图；
  * 返回成功状态与更新到的模块，失败项由调用方提示 */
@@ -180,7 +258,7 @@ export function computeAdjust(data: ProjectData, card: AdjustCard): AdjustOutcom
   /* 范围校验：用户明确「只改 X，其余不变」时，越界补丁整体拒绝，不改写已确认范围 */
   const scope = extractScope(card.sourceText ?? '');
   const planHas: Array<[ScopeModule, boolean]> = [
-    ['schedule', !!(plan.schedulePatch || plan.scheduleAdd || plan.scheduleRemoveNames)],
+    ['schedule', hasSchedulePlan(plan)],
     ['budget', !!(plan.budgetAdd || plan.budgetRemoveNames)],
     ['materials', !!(plan.materialsAdd || plan.materialsRemoveNames)],
     ['scene', !!(plan.sceneTags || plan.sceneStyle !== undefined || plan.sceneExtra !== undefined)],
@@ -251,50 +329,16 @@ export function computeAdjust(data: ProjectData, card: AdjustCard): AdjustOutcom
     };
     modules.push('plan');
   }
-  /* 流程：字段级补丁（按 id/名称定位，只改明确列出的字段，其余条目与字段原样保留，绝不整套替换） */
-  if (want('schedule') && (plan.schedulePatch || plan.scheduleAdd || plan.scheduleRemoveNames)) {
-    const raw = schedule ?? [];
-    const cur = ensureIds(raw); /* 历史缺 ID 数据补齐一次并稳定保存（不每次生成新 id） */
-    let next = cur;
-    /* id 补齐单独算持久化数据（稳定落库），但不算「模块成功」——没有实际内容变更不能标已应用 */
-    const idBackfilled = raw.some((it, i) => cur[i] !== it);
-    let touched = false;
-    if (plan.scheduleRemoveNames) {
-      for (const name of plan.scheduleRemoveNames) {
-        const hitIdx = next.findIndex((it) => normName(it.name) === normName(name));
-        if (hitIdx >= 0) {
-          next = next.filter((_, i) => i !== hitIdx);
-          touched = true;
-        } else if (retry.size === 0) {
-          failed.push(`未找到「${name}」环节，未删除`);
-        } /* 重试中找不到 = 前次已删成功，静默跳过 */
-      }
-    }
-    if (plan.schedulePatch && plan.schedulePatch.length > 0) {
-      const r = applySchedulePatch(next, plan.schedulePatch);
-      if (r.next !== next) touched = true;
-      next = r.next;
-      failed.push(...r.failures);
-    }
-    if (plan.scheduleAdd) {
-      for (const s of plan.scheduleAdd) {
-        if (next.some((it) => normName(it.name) === normName(s.name))) continue; /* 同名不重复新增 */
-        next = [
-          ...next,
-          {
-            id: `adj-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-            name: s.name,
-            time: normTime(s.time ?? ''),
-            duration: s.duration ?? '',
-            note: s.note ?? '',
-          },
-        ];
-        touched = true;
-      }
-    }
-    if (touched || idBackfilled) {
-      schedule = next; /* 内容或 id 补齐任一变化都持久化 */
-      if (touched) modules.push('plan'); /* 只有真实内容变更才计入已应用模块 */
+  /* 流程：字段级补丁（按 id/名称定位，只改明确列出的字段，其余条目与字段原样保留，绝不整套替换）；
+   * 改动后按开始时间重排并做时长/重叠/总时长校验（与卡片预览同一函数） */
+  let scheduleNotes: string[] | undefined; /* undefined = 本次没有处理流程 */
+  if (want('schedule') && hasSchedulePlan(plan)) {
+    const r = applySchedulePlan(data, plan, retry);
+    failed.push(...r.failed);
+    scheduleNotes = r.notes;
+    if (r.touched || r.idBackfilled) {
+      schedule = r.next; /* 内容或 id 补齐任一变化都持久化 */
+      if (r.touched) modules.push('plan'); /* 只有真实内容变更才计入已应用模块 */
     }
   }
   /* 预算：按规整名称（去#id后缀/分隔符，与 schedulePatch 同源）增删；删项须实况存在（无则记失败不虚构）；
@@ -405,5 +449,5 @@ export function computeAdjust(data: ProjectData, card: AdjustCard): AdjustOutcom
     ...(copies !== data.copies ? { copies } : {}),
     ...(scene !== data.scene ? { scene } : {}),
   };
-  return { nextData, modules, failed, undoneFields: collectUndone(plan, failed, modules) };
+  return { nextData, modules, failed, undoneFields: collectUndone(plan, failed, modules), notes: scheduleNotes };
 }

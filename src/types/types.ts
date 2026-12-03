@@ -170,6 +170,11 @@ export interface AdjustCard {
   keep: string[];
   /** 尚需确认的价格或条件（不虚构金额） */
   pending: string[];
+  /**
+   * 流程程序校验提示（新增环节缺时长 / 时间重叠 / 超出明确总时长），与 pending 同处展示。
+   * 建卡时按当时数据预览，应用后换成实际写入时的结果（services/adjustApply.applySchedulePlan 同一计算）。
+   */
+  scheduleNotes?: string[];
   /** 会改动用户手动编辑内容的提示（无则空数组） */
   manualWarn: string[];
   /** 待写入的局部变更（确认后由 Workbench 按字段精准合并，绝不整套替换） */

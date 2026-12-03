@@ -1,4 +1,4 @@
-import { collectUndone, computeAdjust, SCOPE_LABEL, syncColorWords, type AdjustOutcome } from '@/services/adjustApply';
+import { adjustScheduleNotes, collectUndone, computeAdjust, nextScheduleNotes, SCOPE_LABEL, syncColorWords, type AdjustOutcome } from '@/services/adjustApply';
 import type { AdjustCard, AdjustPlan, ProjectData } from '@/types/types';
 
 /* 这些用例记录的是当前行为（从 Workbench.applyAdjust 拆出前后必须一致），不是理想行为 */
@@ -198,10 +198,13 @@ describe('computeAdjust：流程 / 预算 / 物料', () => {
     expect(o.modules).toEqual(['plan']);
     expect(o.failed).toEqual([]);
     const s = o.nextData.schedule ?? [];
-    expect(s.map((x) => x.name)).toEqual(['签到', '舞台表演', '抽奖']);
-    expect(s[0]).toEqual({ id: 's1', name: '签到', time: '13:45', duration: '30 分钟', note: '' });
-    expect(s[2]).toMatchObject({ name: '抽奖', time: '09:05', duration: '10 分钟', note: '' });
-    expect(s[2].id).toMatch(/^adj-/);
+    /* 12-03 起改动后按开始时间重排（原来新增一律追加到末尾） */
+    expect(s.map((x) => x.name)).toEqual(['抽奖', '签到', '舞台表演']);
+    expect(s[1]).toEqual({ id: 's1', name: '签到', time: '13:45', duration: '30 分钟', note: '' });
+    expect(s[0]).toMatchObject({ name: '抽奖', time: '09:05', duration: '10 分钟', note: '' });
+    expect(s[0].id).toMatch(/^adj-/);
+    /* 签到推迟到 13:45 后与 14:00 的舞台表演重叠：如实提示，不自动改时间 */
+    expect(o.notes).toEqual(['「签到」（13:45 起 30 分钟）与「舞台表演」（14:00 开始）时间重叠']);
   });
 
   it('流程：部分失败时成功部分照常写入，失败环节记入未完成', () => {
@@ -314,6 +317,75 @@ describe('syncColorWords', () => {
     const theme = { name: 'x', highlights: ['手作冰饮'] };
     const r = syncColorWords({ theme }, '珊瑚粉');
     expect(r.theme).toBe(theme);
+  });
+});
+
+describe('流程校验：排序与提示（卡片预览与实际写入同一计算）', () => {
+  const withTea = (otherNeeds?: string): ProjectData => ({
+    ...baseData(),
+    requirements: { ...baseData().requirements, ...(otherNeeds ? { otherNeeds } : {}) },
+    schedule: [
+      { id: 's1', name: '签到', time: '14:00', duration: '30 分钟', note: '' },
+      { id: 's2', name: '茶歇', time: '15:00', duration: '30 分钟', note: '' },
+      { id: 's3', name: '自由交流', time: '15:45', duration: '45 分钟', note: '' },
+      { id: 's4', name: '主题分享', time: '14:30', duration: '30 分钟', note: '' },
+    ],
+  });
+  const lottery: AdjustPlan = { scheduleAdd: [{ name: '抽奖', time: '15:30', duration: '15 分钟', note: '茶歇后' }] };
+
+  it('「加 15 分钟抽奖放在茶歇后」：按时间排进茶歇之后，不追加到末尾', () => {
+    const o = written(computeAdjust(withTea(), card(lottery)));
+    expect(o.nextData.schedule?.map((x) => x.name)).toEqual(['签到', '主题分享', '茶歇', '抽奖', '自由交流']);
+    expect(o.notes).toEqual([]);
+  });
+
+  it('需求里有明确时长且调整后超出：提示取舍；预览与写入结果一致', () => {
+    const data = withTea('活动全程2小时，不要太累');
+    const preview = adjustScheduleNotes(data, lottery);
+    const o = written(computeAdjust(data, card(lottery)));
+    expect(preview).toEqual(['调整后流程总时长约 2 小时 30 分钟，超过「活动全程2小时」的明确要求，需要你取舍（缩短或删减环节）']);
+    expect(o.notes).toEqual(preview);
+    /* 不自动压缩：时长原样写入 */
+    expect(o.nextData.schedule?.find((x) => x.name === '抽奖')?.duration).toBe('15 分钟');
+  });
+
+  it('新增环节缺时长、与相邻环节重叠：都进提示，且照常写入', () => {
+    const plan: AdjustPlan = { scheduleAdd: [{ name: '合影', time: '15:10' }] };
+    const preview = adjustScheduleNotes(withTea(), plan);
+    const o = written(computeAdjust(withTea(), card(plan)));
+    expect(preview).toEqual(['新增环节「合影」时长待定', '「茶歇」（15:00 起 30 分钟）与「合影」（15:10 开始）时间重叠']);
+    expect(o.notes).toEqual(preview);
+    expect(o.modules).toEqual(['plan']);
+    expect(o.nextData.schedule?.map((x) => x.name)).toEqual(['签到', '主题分享', '茶歇', '合影', '自由交流']);
+  });
+
+  it('没有时间的新增环节排在末尾，并提示开始时间待定', () => {
+    const o = written(computeAdjust(withTea(), card({ scheduleAdd: [{ name: '收尾合影', duration: '10 分钟' }] })));
+    expect(o.nextData.schedule?.map((x) => x.name)).toEqual(['签到', '主题分享', '茶歇', '自由交流', '收尾合影']);
+    expect(o.notes).toEqual(['新增环节「收尾合影」开始时间待定，暂排在流程末尾']);
+  });
+
+  it('nextScheduleNotes：首次应用替换预览；重试未完成项时与前次合并；本次未处理流程时保留', () => {
+    const pending = { ...card(lottery), scheduleNotes: ['预览提示'] };
+    expect(nextScheduleNotes(pending, ['实际提示'])).toEqual(['实际提示']);
+    expect(nextScheduleNotes(pending, [])).toEqual([]);
+    expect(nextScheduleNotes(pending, undefined)).toEqual(['预览提示']);
+    const retry = { ...pending, status: 'applied' as const, undoneFields: ['schedule'], scheduleNotes: ['新增环节「抽奖」时长待定'] };
+    expect(nextScheduleNotes(retry, [])).toEqual(['新增环节「抽奖」时长待定']);
+    expect(nextScheduleNotes(retry, ['新提示', '新增环节「抽奖」时长待定'])).toEqual(['新增环节「抽奖」时长待定', '新提示']);
+  });
+
+  it('不涉及流程的调整：notes 为 undefined（应用后保留卡片原提示），流程不重排', () => {
+    const d = withTea();
+    const o = written(computeAdjust(d, card({ budgetRemoveNames: ['舞台搭建'] })));
+    expect(o.notes).toBeUndefined();
+    expect(o.nextData.schedule).toBe(d.schedule);
+    expect(adjustScheduleNotes(d, { budgetRemoveNames: ['舞台搭建'] })).toEqual([]);
+  });
+
+  it('补丁未命中任何环节：不重排、无提示', () => {
+    const d = withTea();
+    expect(adjustScheduleNotes(d, { schedulePatch: [{ name: '不存在', time: '10:00' }] })).toEqual([]);
   });
 });
 

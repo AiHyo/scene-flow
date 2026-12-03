@@ -2,7 +2,7 @@ import { knownTotal, unpricedItems } from '@/services/budgetMath';
 import { deriveTimeRange, fixCopiesTimeRange, isUnknownReqValue, sanitizeCopiesDates, sanitizeCopiesFacts } from '@/services/deliverables';
 import { missingConditions } from '@/services/factsMerge';
 import { ensureIds } from '@/services/normalize';
-import { fitScheduleDur, parseDurToMin, scheduleRange, syncCopiesTimes } from '@/services/scheduleCheck';
+import { explicitDurationTarget, fitScheduleDur, scheduleRange, syncCopiesTimes } from '@/services/scheduleCheck';
 import type { BudgetItem, ProjectData, ScheduleItem } from '@/types/types';
 
 /** 完整方案生成的模型输出（只取会写入成果的字段） */
@@ -20,15 +20,14 @@ export type SchemeJson = {
 export function fitSchemeDuration(input: ScheduleItem[], durText: string): { schedule: ScheduleItem[]; durNote: string[] } {
   let schedule = input;
   const durNote: string[] = [];
-  const dm = /(?:活动|全程|整场)[^。；，\n]*?(\d+(?:\.\d+)?)\s*(?:个?小时|分钟)/.exec(durText);
-  const targetMin = dm?.[0] ? parseDurToMin(dm[0]) : null;
-  if (targetMin != null && schedule.length > 0) {
-    const fit = fitScheduleDur(schedule, targetMin);
+  const target = explicitDurationTarget(durText);
+  if (target && schedule.length > 0) {
+    const fit = fitScheduleDur(schedule, target.minutes);
     if (fit.needAsk) {
-      durNote.push(`流程环节总时长超出了「${dm?.[0] ?? ""}」的明确要求且存在刚性环节（单环节已无法再压缩），已保留生成结果但需要你取舍：可减少环节、合并内容或告诉我调整时长要求～`);
+      durNote.push(`流程环节总时长超出了「${target.label}」的明确要求且存在刚性环节（单环节已无法再压缩），已保留生成结果但需要你取舍：可减少环节、合并内容或告诉我调整时长要求～`);
     } else if (fit.changed) {
       schedule = fit.items as typeof schedule;
-      durNote.push(`流程总时长已按你的明确时长「${dm?.[0] ?? ""}」程序收敛：各环节时长与起止时间已按比例重排，未延长你的要求。`);
+      durNote.push(`流程总时长已按你的明确时长「${target.label}」程序收敛：各环节时长与起止时间已按比例重排，未延长你的要求。`);
     }
   }
   return { schedule, durNote };

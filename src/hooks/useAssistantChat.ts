@@ -5,11 +5,11 @@ import { PARTNER_CATALOG } from '@/data/partnerCatalog';
 import { getMaterialMatches, type MaterialResource } from '@/data/resources';
 import { usePendingImage } from '@/hooks/usePendingImage';
 import type { ReplyDetail } from '@/services/ai';
-import { aiChat, parseAdjustCard, parseSuggestedDirections, stripAdjustBlock } from '@/services/ai';
-import { genId, understandImage } from '@/services/api';
-import { FACT_LABEL, RESOURCE_HINT_RE, sanitizeReply } from '@/services/chatIntent';
+import { aiChat } from '@/services/ai';
+import { replyFromEvents } from '@/services/chatEvents';
+import { understandImage } from '@/services/api';
+import { FACT_LABEL, RESOURCE_HINT_RE } from '@/services/chatIntent';
 import { classifyUserIntent, extractExplicitFacts } from '@/services/facts';
-import { snapshotOrig } from '@/services/adjustPatch';
 import { normalizeTags } from '@/services/sceneTags';
 import type { ChatMessage } from '@/types/types';
 
@@ -242,17 +242,16 @@ const result = await aiChat(
     noScene: respondIntent.sceneNegated,
   }
 );
-/* 调整建议块 → 结构化确认卡（确认前不写入成果；正文剥离围栏由卡片呈现）；
- * sourceText=触发本建议的用户原文（范围校验依据）；orig=目标原值快照（应用前比对防覆盖手工编辑） */
-/* 兜底：剥离模型照抄的提示词残句（如「（如果昵称未知则用"你"）」），只压行内空白、保留换行结构 */
-const sanitized = sanitizeReply(result.text);
-const adjust = parseAdjustCard(sanitized, lastMsg.content);
+/* 调整建议 → 结构化确认卡（确认前不写入成果；正文剥离围栏由卡片呈现）。卡片与候选方向只来自后端流末事件，
+ * 流中断没有事件就不出卡；sourceText=触发本建议的用户原文（范围校验依据，后端用本次 userText 填） */
+const reply = replyFromEvents(result.text, result.events, data);
+const sanitized = reply.sanitized;
 const aiMsg: ChatMessage = {
   id: `a-${Date.now()}`,
   role: 'assistant',
-  content: adjust ? stripAdjustBlock(sanitized) : sanitized,
+  content: reply.content,
   ts: Date.now(),
-  ...(adjust ? { adjustCard: { ...adjust, status: 'pending' as const, orig: snapshotOrig(adjust.plan, data) } } : {}),
+  ...(reply.adjustCard ? { adjustCard: reply.adjustCard } : {}),
 };
 onChatLogAppend(aiMsg);
 /* 条件同步已在 send 阶段前置完成（生成与对话用同一份最新状态）；此处只把同步结果标签挂到本条回复 */
@@ -290,10 +289,10 @@ if (candidates.length > 0) {
 }
 }
 }
-/* 「建议方向：」结构化行 → 合并进候选方向区；
+/* 「建议方向：」结构化行（后端流末事件已解析）→ 合并进候选方向区；
  * 同时给本会话中的助手消息挂上「已更新到候选方向」标签（初次进入/自由讨论都会漏挂，统一兜底） */
 if (onSuggestedDirections && intent.allowSuggest) {
-  const ds = parseSuggestedDirections(sanitized, genId);
+  const ds = reply.directions;
   if (ds.length > 0) {
     onSuggestedDirections(ds);
     toast.info(`已把 ${ds.length} 个建议方向加入「候选方向」，可在方案页签查看`);
