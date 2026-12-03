@@ -95,14 +95,16 @@ flowchart LR
 
 ### 前端结构
 
-工作台的两个巨型组件按职责拆分，搬移代码不改写逻辑，用 `e2e:demo` / `e2e:conflict` 全流程回归确认行为不变：
+工作台的四个巨型组件按职责拆分，搬移代码不改写逻辑，用 `e2e:demo` / `e2e:edit-during-gen` / `e2e:conflict` 全流程回归确认行为不变：
 
 | 文件 | 拆分前 | 拆分后 | 拆出 |
 |---|---|---|---|
 | `pages/Workbench.tsx` | 1923 行 | 442 行 | 持久化与版本冲突、对话记录、生成动作、写回等 6 个 hook；调整卡写入的纯计算 `services/adjustApply.ts`；头部与成果面板组件 |
 | `workbench/AiAssistant.tsx` | 1709 行 | 221 行 | 对话主流程 hook；协议行剥离、灵感引用等纯函数 `services/chatIntent.ts`；消息、卡片、输入区等 7 个组件 |
+| `workbench/PlanModule.tsx` | 1470 行 | 114 行 | 生成流程（方向 / 主题 / 完整方案 / 文案、补充卡、待确认恢复）与需求编辑 2 个 hook；方案返回后的时长收敛、文案校验、概览拼装 `services/schemeResult.ts`，补充卡与预算未知判定 `services/requirementsEdit.ts`；需求条、补充卡、方向 / 主题 / 流程 / 文案区块等 9 个组件（`workbench/plan/`） |
+| `workbench/SceneModule.tsx` | 1274 行 | 169 行 | 布置输入、生图提交与轮询、场地上传 3 个 hook；旧要求判定 `sceneGen.sceneReqChange`、材料清单 `services/sceneMaterials.ts`；场地、布置要求、效果对比、上传弹窗 4 个组件（`workbench/scene/`） |
 
-拆出的纯函数补了 65 条 vitest 单测（`pnpm test`，CI 运行）。写测试时发现并修复了 3 个线上就存在的问题：
+拆出的纯函数补了 105 条 vitest 单测（`pnpm test`，CI 运行；PlanModule / SceneModule 拆分新增 40 条）。写测试时发现并修复了 3 个线上就存在的问题：
 「只改配色，其余不变」会清空主题、场景布置（含效果图）和文案；配色幂等判断把文案三项写成「或」，旧色词残留不再替换；
 「能不能帮我出一张效果图」里的「不」被当成否定，既不生图还禁止了后续生图。
 

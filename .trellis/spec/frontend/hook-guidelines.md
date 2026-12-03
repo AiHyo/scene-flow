@@ -17,6 +17,11 @@ Custom hooks hold stateful logic extracted from pages and large components. Ther
 | `useAssistantChat` | AI partner conversation: send / respond / retry, streaming, scroll follow, auto-respond |
 | `useAdjustCardAction` | Adjust card apply / skip / edit |
 | `usePanelWidth` | Resizable side panel width |
+| `usePlanGeneration` | PlanModule AI flows: directions / theme / full scheme / copies (`doGen*`, `try*`), shared confirm dialog state, supplement dialog + `applySuppAndGen`, pending-confirm restore, `*Signal` effects. Post-generation computation lives in `services/schemeResult.ts` |
+| `useRequirementsEditor` | Requirements card and drawer draft, save / cancel, focus first unknown field, budget limit sync |
+| `useSceneOptions` | SceneModule layout inputs (density / style / tags / extra) and compare position: local draft, debounced immediate save, flush on unmount |
+| `useSceneGeneration` | Scene image submit (via `onGenerate`), polling and result write-back, resume after tab switch / reload, download |
+| `useVenueUpload` | Venue upload state machine, upload dialog state, sample venue preview / replace confirm |
 
 ---
 

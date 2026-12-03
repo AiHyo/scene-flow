@@ -68,7 +68,7 @@ Order: `override` → `scene.style` (picked in the panel) → `requirements.styl
 All three places use it:
 - `submitSceneGeneration`, which sends the result as `options.style`. The backend builds the prompt (see backend `ai-orchestration.md` § Image prompts) and returns it; the frontend has no prompt text.
 - The `genTask` / `lastReq` snapshot (`useChatActions`). It stores the backend-returned `prompt`.
-- The "这张效果图对应旧布置要求" comparison (`SceneModule`).
+- The "这张效果图对应旧布置要求" comparison (`sceneGen.sceneReqChange`, rendered by `workbench/scene/SceneResult`).
 
 Wrong: comparing `lastReq.style` (with the default filled in) against raw `scene.style` (empty). This flagged every freshly generated image as stale whenever the user had not picked a style. An empty legacy `lastReq.style` counts as unknown, not changed.
 

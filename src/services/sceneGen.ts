@@ -101,3 +101,35 @@ export async function submitSceneGeneration(
   /* 后端实际使用的提示词，写入 genTask 快照便于排查 */
   return { taskId: resp.task_id, prompt: resp.prompt ?? '' };
 }
+
+/**
+ * 「这张效果图对应旧布置要求」判定：基于已保存的生成快照（lastReq）与当前要求逐项比对派生，
+ * 不混入可编辑的布置说明字段；显式 stale 标志（调整写入）或要求实质变化都触发。
+ * 返回 null 表示不需要标注；否则返回旧要求与当前要求的简述。
+ */
+export function sceneReqChange(data: ProjectData): { oldReqBrief: string; curBrief: string } | null {
+  const scene = data.scene ?? {};
+  if (!scene.afterUrl) return null;
+  const lr = scene.lastReq;
+  /* 当前风格与生成快照走同一解析规则（resolveSceneStyle）：未手选风格时快照为回退值，
+   * 直接拿原始 scene.style（空串）比较会在刚生成后误报「要求已变化」 */
+  const curStyle = resolveSceneStyle(data);
+  const curTags = normalizeTags(scene.tags).join('、'); /* 已保存要求为准，输入草稿不触发 */
+  const lrStyle = (lr?.style ?? '').trim();
+  const lrTags = (lr?.tags ?? []).join('、');
+  const lrExtra = (lr?.extra ?? '').trim();
+  const curExtra = (scene.extra ?? '').trim();
+  const reqChanged =
+    !!lr &&
+    ((lrStyle !== '' && lrStyle !== curStyle) || (lrTags !== '' && lrTags !== curTags) || (lrExtra !== '' && lrExtra !== curExtra));
+  if (!scene.stale && !reqChanged) return null;
+  const curBrief = [curStyle ? `风格「${curStyle}」` : '', curTags ? `元素「${curTags}」` : ''].filter(Boolean).join('，');
+  const oldReqBrief = [
+    lrStyle ? `风格「${lrStyle}」` : '',
+    lrTags ? `元素「${lrTags}」` : '',
+    lr?.extra ? `说明「${lr.extra.length > 40 ? `${lr.extra.slice(0, 40)}…` : lr.extra}」` : '',
+  ]
+    .filter(Boolean)
+    .join('，');
+  return { oldReqBrief, curBrief };
+}

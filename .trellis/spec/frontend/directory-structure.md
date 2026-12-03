@@ -18,7 +18,9 @@ src/
 │   ├── home/               # Landing page sections (ScrollShowcase)
 │   ├── cat/                # Floating AI cat
 │   └── workbench/          # Workbench page parts: header, modules panel, plan / scene / budget modules
-│       └── assistant/      # AI partner chat UI: header, message list / item, cards, composer
+│       ├── assistant/      # AI partner chat UI: header, message list / item, cards, composer
+│       ├── plan/           # PlanModule blocks: requirements card / drawer, supplement + confirm dialogs, directions / theme / schedule / copies sections
+│       └── scene/          # SceneModule blocks: venue section, layout options form, result + big view, venue upload dialog
 ├── hooks/                  # Stateful logic extracted from pages and large components (use*.ts)
 ├── services/               # Pure logic and API calls; no React imports
 │   └── __tests__/          # vitest unit tests for services (pnpm test)
@@ -40,7 +42,17 @@ When a page or component grows past roughly 600 lines, split it by responsibilit
 | State + effects + handlers for one concern | `src/hooks/use<Concern>.ts` | `useProjectPersistence`, `useAssistantChat`, `usePanelWidth` |
 | JSX blocks | `src/components/<page>/...` | `WorkbenchHeader`, `ModulesPanel`, `assistant/ChatMessageList` |
 
-The page file keeps routing params, hook composition, page-level UI state and layout. Reference splits: `src/pages/Workbench.tsx` (442 lines) and `src/components/workbench/AiAssistant.tsx` (221 lines).
+The page file keeps routing params, hook composition, page-level UI state and layout. Reference splits: `src/pages/Workbench.tsx` (442 lines), `src/components/workbench/AiAssistant.tsx` (221 lines), `PlanModule.tsx` (114 lines) and `SceneModule.tsx` (169 lines).
+
+Module sub-folders (`workbench/assistant/`, `plan/`, `scene/`, task `12-03-split-modules`):
+
+- **One folder per split module**, named after the module's concern. The module file stays in `workbench/` and only composes: props, `secOpen` / `toggleSec`, hook calls, block components.
+- **Block components take their state through props**, typed as `Pick<ReturnType-of-hook, ...>` plus a shared section type (`plan/sectionProps.ts` → `PlanSectionProps`: `data`, `patch`, `secOpen`, `toggleSec`, `fresh`; `scene/sectionProps.ts` → `SceneSectionProps`: `data`, `scene`, `secOpen`, `toggleSec`, `fresh`). Export the props type next to the component (`DirectionsSectionProps`).
+- **Hooks export their option and return types** (`PlanGenerationOptions`, `PlanGeneration = ReturnType<typeof usePlanGeneration>`). The module's props interface extends the hooks' option types instead of redeclaring them, so hooks never import from components.
+- **Dependency direction**: `components/workbench/<module>/*` → `hooks/*` → `services/*`. Services do not import React, hooks or components.
+- **Purely local UI state moves into the block** (`dirDetailIds` in `DirectionsSection`, `bigView` in `SceneResult`). State that a hook or another block reads stays in the hook.
+- **Refs shared by two hooks are created in the module and passed as ref objects** (`sceneRef` / `patchNowRef` → `useSceneOptions` and `useSceneGeneration`).
+- **Conditional blocks render `null` themselves** (`if (!data.theme) return null;`), so the module JSX stays flat and the DOM is unchanged.
 
 Rules for a split:
 
