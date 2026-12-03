@@ -117,3 +117,29 @@ Provider 抽象（OpenAI 兼容 / 可灵 / Mock）与无密钥演示模式；提
 ### Status
 
 [OK] **Completed**
+
+
+## Session 5: 识图 / 生图提示词迁到后端
+<!-- trellis-session: v=2 fp=5a0df6301a4e7677 -->
+
+**Date**: 2026-12-02
+**Task**: 识图 / 生图提示词迁到后端
+**Branch**: `worktree-image-prompts-backend`
+
+### Summary
+
+识图问题与布置生图提示词改由后端组装（image.toml + scene_prompt.py），客户端只发数据，旧 prompt / question 字段 422；golden 26 条逐字一致；项目字段组装时截断防止塞入替换提示词。后端 pytest 282、前端 187、demo E2E 13/13、真实模型识图 3/3 + 全流程 17/17。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b4a1534` | chore(task): 规划 image-prompts-backend（识图 / 生图提示词迁到后端） |
+| `d90e1ce` | feat(ai): 识图问题与布置生图提示词由后端组装，客户端只发数据 |
+| `4e22502` | refactor(web): 删除前端生图提示词与识图问题，改发结构化选项 |
+| `116eb73` | docs: 提示词归后端覆盖识图与生图；规范记录图像链路契约 |
+| `6f21540` | chore(task): image-prompts-backend 验证记录 |
+
+### Status
+
+[OK] **Completed**
