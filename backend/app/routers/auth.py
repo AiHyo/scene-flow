@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.client_ip import client_ip
 from app.core.database import get_db
 from app.core.deps import get_current_account_user, get_current_user
 from app.models.profile import Profile
@@ -22,21 +23,21 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @router.post("/anon", response_model=AuthTokenOut)
-async def anon_login(body: AnonLoginIn, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
+async def anon_login(body: AnonLoginIn, request: Request, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
     """匿名访客会话登录"""
-    return await auth_service.anon_login(db, body.credential_id)
+    return await auth_service.anon_login(db, body.credential_id, client_ip(request))
 
 
 @router.post("/register", response_model=AuthTokenOut)
-async def register(body: RegisterIn, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
+async def register(body: RegisterIn, request: Request, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
     """邮箱密码注册"""
-    return await auth_service.register_account(db, body)
+    return await auth_service.register_account(db, body, client_ip(request))
 
 
 @router.post("/login", response_model=AuthTokenOut)
-async def login(body: LoginIn, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
+async def login(body: LoginIn, request: Request, db: AsyncSession = Depends(get_db)) -> AuthTokenOut:
     """邮箱密码登录"""
-    return await auth_service.login_account(db, body)
+    return await auth_service.login_account(db, body, client_ip(request))
 
 
 @router.get("/me", response_model=UserOut)

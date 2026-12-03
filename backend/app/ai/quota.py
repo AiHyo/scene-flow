@@ -4,24 +4,23 @@ No Redis: counting a user's rows in the last window uses the
 (owner_id, kind, created_at) index and stays correct across API instances.
 A transaction-scoped advisory lock per (user, kind) makes "count then insert"
 atomic, so a burst of parallel requests cannot slip past the limit.
+The lock / window primitives live in `app.core.ratelimit`.
 """
 
 from __future__ import annotations
 
-import math
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, text
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core import ratelimit
 from app.core.config import settings
-from app.core.errors import RateLimited
 from app.models.ai_task import AiTask
 from app.models.profile import Profile
 
 WINDOW = timedelta(hours=1)
-LOCK_WAIT_MS = 5000
+LOCK_WAIT_MS = ratelimit.LOCK_WAIT_MS
 
 
 def limit_for(user: Profile, kind: str) -> int:
@@ -33,16 +32,7 @@ async def enforce_quota(db: AsyncSession, user: Profile, kind: str) -> None:
     """Raise RateLimited if the user is at their limit. Must run in the same
     transaction that then inserts the new ai_task row."""
     # 限时等待：同一用户的并发请求排队，最多等 LOCK_WAIT；超时视为过载返回 429，绝不无限挂起
-    await db.execute(text(f"SET LOCAL lock_timeout = '{LOCK_WAIT_MS}ms'"))
-    try:
-        await db.execute(
-            text("SELECT pg_advisory_xact_lock(hashtext(:k))"),
-            {"k": f"ai-quota:{user.id}:{kind}"},
-        )
-    except DBAPIError as exc:
-        if "lock timeout" not in str(exc).lower():
-            raise
-        raise RateLimited("请求过于密集，请稍后再试", retry_after=1) from exc
+    await ratelimit.lock_key(db, f"ai-quota:{user.id}:{kind}", wait_ms=LOCK_WAIT_MS)
     since = datetime.now(UTC) - WINDOW
     count, oldest = (
         await db.execute(
@@ -51,7 +41,10 @@ async def enforce_quota(db: AsyncSession, user: Profile, kind: str) -> None:
             )
         )
     ).one()
-    limit = limit_for(user, kind)
-    if count >= limit:
-        retry_after = max(1, math.ceil((oldest + WINDOW - datetime.now(UTC)).total_seconds()))
-        raise RateLimited(f"调用过于频繁，请 {retry_after} 秒后再试", retry_after=retry_after)
+    ratelimit.raise_if_over(
+        count,
+        oldest,
+        limit=limit_for(user, kind),
+        window=WINDOW,
+        message=lambda s: f"调用过于频繁，请 {s} 秒后再试",
+    )

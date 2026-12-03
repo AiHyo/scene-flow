@@ -67,8 +67,9 @@ services:
     volumes:
       # 样例场地底图：后端启动时幂等预置到对象存储 samples/
       - ./public/images/layout-reference:/app/seed/samples:ro
+    # 只绑定本机回环：外部流量必须经 Nginx（8080），否则可直连后端伪造 X-Real-IP 绕过认证限流
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:

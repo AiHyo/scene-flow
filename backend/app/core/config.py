@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from ipaddress import IPv4Network, IPv6Network, ip_network
 from pathlib import Path
 from typing import Literal
 
@@ -89,9 +90,22 @@ class Settings(BaseSettings):
     quota_scene_guest_per_hour: int = 5
     quota_scene_account_per_hour: int = 20
 
+    # 认证接口限流（按客户端 IP / 邮箱计数，见 app/services/auth_limits.py）
+    auth_login_fail_per_email: int = 5  # 同一邮箱窗口内登录失败次数（不论来源 IP）
+    auth_login_per_ip: int = 30  # 同一 IP 窗口内登录尝试次数（成功 + 失败）
+    auth_login_window_minutes: int = 15
+    auth_register_per_ip_per_hour: int = 5
+    auth_anon_create_per_ip_per_hour: int = 20  # 只计新建访客档案；已有凭证重新登录不计
+    # 受信反向代理网段（逗号分隔）：仅当直接对端在其中时采用 X-Real-IP，否则用对端地址
+    trusted_proxy_cidrs: str = "127.0.0.1/32,::1/128,172.16.0.0/12,10.0.0.0/8,192.168.0.0/16"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
+        return [ip_network(c.strip(), strict=False) for c in self.trusted_proxy_cidrs.split(",") if c.strip()]
 
     @model_validator(mode="after")
     def _require_strong_secret_in_prod(self) -> Settings:
@@ -102,6 +116,15 @@ class Settings(BaseSettings):
                     f"APP_ENV=prod 时必须设置 JWT_SECRET 为至少 {MIN_PROD_SECRET_LENGTH} 位的随机字符串，"
                     "不能使用仓库中的示例值"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_trusted_proxies(self) -> Settings:
+        # 启动时即解析，配置写错直接拒绝启动，而不是每个请求都报错
+        try:
+            _ = self.trusted_proxy_networks
+        except ValueError as exc:
+            raise ValueError(f"TRUSTED_PROXY_CIDRS 格式错误：{exc}") from exc
         return self
 
 

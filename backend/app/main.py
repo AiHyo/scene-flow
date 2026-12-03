@@ -19,6 +19,7 @@ from app.routers.auth import router as auth_router
 from app.routers.media import router as media_router
 from app.routers.plaza import router as plaza_router
 from app.routers.project import router as project_router
+from app.services.auth_limits import prune_old_attempts
 from app.storage import get_storage
 
 configure_logging(settings.log_level)
@@ -34,6 +35,7 @@ async def lifespan(_app: FastAPI):
     except Exception:
         logger.warning("seeding sample venue images failed; sample venues will be unavailable", exc_info=True)
     await recover_interrupted_tasks()
+    await prune_old_attempts()
     try:
         yield
     finally:
