@@ -239,3 +239,28 @@ PlanModule 1470→114、SceneModule 1274→169 行（5 个 hook、15 个区块�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 10: 对话结构化事件与调整卡流程校验
+<!-- trellis-session: v=2 fp=87a16e1416c61184 -->
+
+**Date**: 2026-12-03
+**Task**: 对话结构化事件与调整卡流程校验
+**Branch**: `worktree-chat-events`
+
+### Summary
+
+调整卡 / 建议方向改由后端解析（golden 39 条与原 TS 逐字一致，3000 条随机差分 0 不一致），以 sceneflow SSE 事件在 [DONE] 前下发，前端只用事件建卡；应用调整时流程排序并提示缺时长 / 开始时间待定 / 重叠 / 超总时长。pytest 357、单测 266、演示栈四组 E2E、真实模型全流程 17/17；抽奖用例暴露模型 scheduleAdd 缺时长（卡片已提示），提示词修复另立任务。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c0e891a` | chore(task): 规划 chat-events（对话结构化事件与调整卡流程校验） |
+| `530d75d` | feat(ai): 对话回复由后端解析调整卡与建议方向，以 SSE 事件下发 |
+| `78ea8b3` | feat(web): 以后端事件生成调整卡与方向卡；应用调整时校验流程 |
+| `0d8c4c6` | docs: 规范记录对话事件契约与流程校验；README 更新解析归属 |
+
+### Status
+
+[OK] **Completed**
