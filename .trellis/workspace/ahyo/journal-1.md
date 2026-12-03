@@ -191,3 +191,28 @@ doGenScheme 返回后改读持久化层 getLatestData()，不再用生成开始�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 8: 预算解析小修、Docker 限额透传、E2E 进 CI
+<!-- trellis-session: v=2 fp=8d44ab43de4e4abb -->
+
+**Date**: 2026-12-03
+**Task**: 预算解析小修、Docker 限额透传、E2E 进 CI
+**Branch**: `worktree-small-fact-fixes`
+
+### Summary
+
+参考估价不当硬上限、对话 0 元预算可抽取、合作商品名不写死 50 人（单测 198）；Docker 栈可配置 QUOTA_*/AUTH_*（env_ignore_empty，默认值只在 config.py）；CI 新增无密钥 E2E 任务（共策全流程、生成期间改预算、版本冲突、路由冒烟），修复 demo-flow 响应监听竞态。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6e2b3f2` | fix(web): 参考估价不当硬上限、对话 0 元预算可抽取、合作商品名不写死人数 |
+| `d04673d` | feat(ops): Docker 栈可配置 AI 配额与认证限流 |
+| `c31b8ab` | ci: 无密钥演示栈端到端测试进入 CI |
+| `76089f6` | test(e2e): 修复 demo-flow 的响应监听竞态与文案检查空等 |
+
+### Status
+
+[OK] **Completed**

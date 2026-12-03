@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 7
+- **Total Sessions**: 8
 - **Last Active**: 2026-12-03
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~193 | Active |
+| `journal-1.md` | ~218 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 8 | 2026-12-03 | 预算解析小修、Docker 限额透传、E2E 进 CI | `6e2b3f2`, `d04673d`, `c31b8ab`, `76089f6` | `worktree-small-fact-fixes` |
 | 7 | 2026-12-03 | 方案生成期间手改的预算上限被覆盖 | `2ac57a5`, `8cb2b02` | `worktree-scheme-stale-limit` |
 | 6 | 2026-12-02 | 认证接口限流 | `da6b2e5`, `cec7e4a`, `f2bb74d`, `04c8a4c` | `worktree-auth-rate-limit` |
 | 5 | 2026-12-02 | 识图 / 生图提示词迁到后端 | `b4a1534`, `d90e1ce`, `4e22502`, `116eb73`, `6f21540` | `worktree-image-prompts-backend` |
