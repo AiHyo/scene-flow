@@ -12,7 +12,7 @@ import type { ProjectData } from '@/types/types';
 type ChatActions = ReturnType<typeof useChatActions>;
 
 export interface ModulesPanelProps
-  extends Pick<ProjectPersistence, 'patch' | 'patchNow'>,
+  extends Pick<ProjectPersistence, 'patch' | 'patchNow' | 'getLatestData'>,
     Pick<
       ChatActions,
       | 'reqSignal'
@@ -43,6 +43,7 @@ export default function ModulesPanel({
   handleModTab,
   patch,
   patchNow,
+  getLatestData,
   reqSignal,
   reqEditSignal,
   sceneSignal,
@@ -132,6 +133,7 @@ export default function ModulesPanel({
           <PlanModule
             data={data}
             patch={patch}
+            getLatestData={getLatestData}
             openSignal={reqSignal}
             reqEditSignal={reqEditSignal}
             copiesSignal={copiesSignal}

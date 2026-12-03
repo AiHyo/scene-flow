@@ -38,6 +38,8 @@ interface PlanModuleProps {
   data: ProjectData;
   /** 更新 data（触发工作台统一自动保存） */
   patch: (partial: Partial<ProjectData>) => void;
+  /** 最新已提交的项目快照（持久化层提供）：异步生成返回后读它 */
+  getLatestData?: () => ProjectData | null;
   /** 外部请求打开需求摘要（对话同步标签「查看」入口） */
   openSignal?: number;
   /** 外部请求直接打开「全部字段」编辑弹窗并定位第一个未确定项（预览「未知条件→去处理」入口）；
@@ -88,7 +90,7 @@ const REQ_FIELDS: { key: keyof ProjectRequirements; label: string; kind?: 'rv' }
   { key: 'style', label: '风格', kind: 'rv' },
 ];
 
-export default function PlanModule({ data, patch, openSignal, reqEditSignal, schemeSignal, themeSignal, copiesSignal, chatLog, onTaskLog, onUserRequest, taskLocked, onTaskBegin, onTaskEnd, allCollapsed, fresh }: PlanModuleProps) {
+export default function PlanModule({ data, patch, getLatestData, openSignal, reqEditSignal, schemeSignal, themeSignal, copiesSignal, chatLog, onTaskLog, onUserRequest, taskLocked, onTaskBegin, onTaskEnd, allCollapsed, fresh }: PlanModuleProps) {
   const [reqOpen, setReqOpen] = useState(false);
   const reqBodyRef = useRef<HTMLDivElement | null>(null);
   const focusFirstEmptyRef = useRef(false);
@@ -352,12 +354,16 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
           }
         | null;
       if (parsed?.theme || parsed?.schedule?.length) {
+        /* 生成返回后一律读持久化层的最新状态：生成约 1–2 分钟，期间预算模块仍可编辑；用开始时的 cur 写回会把
+         * 刚改的预算上限覆盖回旧值（requirements.budget 却是新值），概览也会把刚补的条件列为待确认。
+         * 不能用本组件的闭包或 ref：切到「预算与准备」页签时本组件已卸载，ref 停在卸载那一刻 */
+        const now = getLatestData?.() ?? cur;
         /* 列表条目写入边界统一补稳定唯一 id：AI 输出不保证 id，缺失/重复会导致单项编辑串改 */
         let schedule = ensureIds(parsed.schedule);
         /* 时长硬约束程序化校验（提交前，非仅提示词）：对话明确的时长从需求摘要携带，
          * 流程总时长超出 → 比例压缩重排（起止连续、不编造日期/场地）；压不动 → 如实说明需用户取舍 */
         const durNote: string[] = [];
-        const durText = cur.requirements?.otherNeeds ?? '';
+        const durText = now.requirements?.otherNeeds ?? '';
         const dm = /(?:活动|全程|整场)[^。；，\n]*?(\d+(?:\.\d+)?)\s*(?:个?小时|分钟)/.exec(durText);
         const targetMin = dm?.[0] ? parseDurToMin(dm[0]) : null;
         if (targetMin != null && schedule.length > 0) {
@@ -383,24 +389,24 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
         const materials = ensureIds(parsed.materials);
         const tasks = ensureIds(parsed.tasks);
         patch({
-          theme: parsed.theme ?? cur.theme,
+          theme: parsed.theme ?? now.theme,
           schedule,
-          budget: { limit: cur.budget?.limit ?? null, items: budgetItems.length > 0 ? budgetItems : (cur.budget?.items ?? []) },
-          materials: materials.length > 0 ? materials : (cur.materials ?? []),
-          tasks: tasks.length > 0 ? tasks : (cur.tasks ?? []),
+          budget: { limit: now.budget?.limit ?? null, items: budgetItems.length > 0 ? budgetItems : (now.budget?.items ?? []) },
+          materials: materials.length > 0 ? materials : (now.materials ?? []),
+          tasks: tasks.length > 0 ? tasks : (now.tasks ?? []),
           copies: (() => {
             /* 完整方案里的文案：先做时长/起止时间程序同步（与流程同一数据源），再做事实校验 */
-            if (!parsed.copies) return cur.copies ?? {};
+            if (!parsed.copies) return now.copies ?? {};
             const synced = syncCopiesTime(parsed.copies);
             let outCopies = synced;
             const fr = sanitizeCopiesFacts(outCopies, {
               confirmedSpots: [],
-              readyMaterialNames: (cur.materials ?? []).filter((m) => m.ready).map((m) => m.name ?? ''),
-              requirementNeeds: (cur.requirements?.otherNeeds as string | undefined) ?? '',
+              readyMaterialNames: (now.materials ?? []).filter((m) => m.ready).map((m) => m.name ?? ''),
+              requirementNeeds: (now.requirements?.otherNeeds as string | undefined) ?? '',
             });
             if (fr.fixes.length > 0) outCopies = { ...outCopies, invite: fr.invite, hosting: fr.hosting, onsite: fr.onsite };
             /* 日期未定：擦除编造的相对/具体日期（「下周日」→「日期待定」），与需求摘要同一未知判定 */
-            const dateUnknown = isUnknownReqValue(cur.requirements?.date);
+            const dateUnknown = isUnknownReqValue(now.requirements?.date);
             const fd = sanitizeCopiesDates(outCopies, dateUnknown);
             if (fd.fixed) outCopies = { ...outCopies, invite: fd.invite, hosting: fd.hosting, onsite: fd.onsite };
             return outCopies;
@@ -436,7 +442,7 @@ export default function PlanModule({ data, patch, openSignal, reqEditSignal, sch
             : '任务清单这次没有生成（保持原有任务）';
         const copyLine = parsed.copies?.invite ? '邀请函/主持词/现场指引都已写好，可直接复制使用' : '文案这次没有生成（保持原有文案）';
         /* 基于写入后的最新条件计算（不读闭包里的 suppMissing：补条件弹窗刚写入的地区会被误列为待确认） */
-        const stillMissing = missingConditions(cur.requirements, cur.budget);
+        const stillMissing = missingConditions(now.requirements, now.budget);
         const pendingLine = stillMissing.length > 0 ? `尚待确认：${stillMissing.map((k) => (k === 'headcount' ? '人数' : k === 'region' ? '地区' : k === 'budget' ? '预算' : '日期')).join('、')}（影响数量与价格的部分已标注待定）` : '关键条件已齐；如需微调随时告诉我';
         onTaskLog?.(
           `我按「${selected.name}」方向整理好完整方案啦！✨\n\n🎯 **活动主线**：${schemeInsight}\n\n🕐 **主要流程**：${flowLine}${schedule.length > 5 ? ' → …' : ''}\n\n💰 **费用**：${budgetLine}\n\n📦 **物料**：${matLine}\n\n✅ **任务**：${taskLine}\n\n✉️ **文案**：${copyLine}\n\n⏳ ${pendingLine}\n\n全部内容已写入「活动方案」，点击下方查看即可核对与编辑；想调整任何细节（比如只改某个环节时间），我们继续聊～`,

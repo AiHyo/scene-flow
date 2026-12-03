@@ -40,6 +40,7 @@ export default function Workbench() {
     handleOverwrite,
     patch,
     patchNow,
+    getLatestData,
     onTitleChange,
   } = useProjectPersistence({ id, authReady, userId });
   const [aiOpen, setAiOpen] = useState(false);
@@ -280,6 +281,7 @@ export default function Workbench() {
       handleModTab={handleModTab}
       patch={patch}
       patchNow={patchNow}
+      getLatestData={getLatestData}
       reqSignal={reqSignal}
       reqEditSignal={reqEditSignal}
       sceneSignal={sceneSignal}

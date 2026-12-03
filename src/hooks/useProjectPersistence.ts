@@ -288,6 +288,9 @@ export function useProjectPersistence({
     };
   }, [id, userId, persist]);
 
+  /** 最新已提交的项目快照：异步 AI 任务返回后读它（发起组件可能已随页签切换卸载，自身闭包 / ref 都是旧的） */
+  const getLatestData = useCallback(() => dataRef.current, []);
+
   return {
     loading,
     notFound,
@@ -305,6 +308,7 @@ export function useProjectPersistence({
     handleOverwrite,
     patch,
     patchNow,
+    getLatestData,
     onTitleChange,
   };
 }
