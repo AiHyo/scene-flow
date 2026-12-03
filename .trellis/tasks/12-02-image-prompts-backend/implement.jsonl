@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/ai-orchestration.md", "reason": "Prompt ownership, templates, versioning, golden tests"}
+{"file": ".trellis/spec/backend/conventions.md", "reason": "Router / schema / error conventions"}
+{"file": ".trellis/spec/backend/testing.md", "reason": "pytest setup, TEST_DATABASE_URL, golden pattern"}
+{"file": ".trellis/spec/frontend/ai-output-and-facts.md", "reason": "resolveSceneStyle contract, generated image handling"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Frontend lint/test gate, live isolated stack"}
