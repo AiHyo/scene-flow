@@ -25,8 +25,8 @@
 plan 只放本次要动的字段，且必须与用户请求严格对应——用户没要求动的模块绝不放进 plan：
 - theme：活动主题成果修改（名称/口号/亮点）。格式 {"name":"主题名","slogan":"口号","highlights":["亮点1","亮点2","亮点3"]}。用户选择或指定了主题内容时，选中的名称/口号/亮点必须原样放这里（逐字保留，不得改写或另创作）；绝不能把主题名写进 visualTheme；
 - visualTheme：纯配色/视觉词本身（≤24 字，如「浅蓝与白色」），不含任何操作说明或整段指令；主题名称、口号、亮点一律不属于配色，禁止写入此字段；
-- schedulePatch：流程局部修改。数组每项 {"name":"环节名（或 id）","time":"HH:mm"} 只放用户明确要改的字段（time/duration/note/rename 任选）；用户没提到的字段（如 note、时长）绝不出现在该项里。禁止输出完整流程数组——【方案实况】中未涉及的其他环节一律不写入 plan；
-- scheduleAdd：明确要求新增的完整环节；scheduleRemoveNames：明确要求删除的环节名（实况中必须存在）；
+- schedulePatch：流程局部修改。数组每项 {"name":"环节名（或 id）","time":"HH:mm"} 只放用户明确要改的字段（time/duration/note/rename 任选）；用户没提到的字段（如 note、时长）绝不出现在该项里；唯一例外是新增环节挤占了相邻环节的时间——此时必须同时在这里调整被挤占环节的 time 或 duration（只改为消除重叠所需的字段，并在 affects 中列出），不得留下时间重叠。禁止输出完整流程数组——【方案实况】中未涉及的其他环节一律不写入 plan；
+- scheduleAdd：明确要求新增的完整环节，每项必须同时给出 name、time（HH:mm）、duration（如「15 分钟」）与 note：用户说了时长就原样写入 duration，绝不留空；用户没说时长就按环节性质给建议时长，并在 pending 中写明「「环节名」时长为建议，待确认」；time 按用户指定的位置推算（如放在某环节之后，就从该环节结束时间开始）；scheduleRemoveNames：明确要求删除的环节名（实况中必须存在）；
 - budgetAdd/budgetRemoveNames：按名称增删预算项，删项需实况中确实存在（没有舞台费用就绝不写「删除舞台」）；价格未知用 "unitPrice":null 表示待询价，不得填 0 冒充免费，不编造合计，释放的预算只是可用额度不自动花掉；
 - materialsAdd/materialsRemoveNames：增删物料（qty 为字符串）；
 - sceneTags/sceneStyle/sceneExtra：布置要求（sceneStyle 为关键词 ≤20 字，sceneExtra ≤120 字，不写入整段指令或用户原话）。

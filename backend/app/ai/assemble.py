@@ -208,6 +208,20 @@ def derive_time_range(schedule: Any) -> TimeRange | None:
     return TimeRange(fmt(s), fmt(end), cross_day)
 
 
+def _schedule_when(item: Any) -> str:
+    """`（14:00，1 小时）` for the live-plan schedule line. The original frontend showed only the
+    start time; without durations the model could not tell where an item ends, so it left a new
+    item's duration empty or placed it over its neighbour (12-03 live test)."""
+    time, duration = get(item, "time"), get(item, "duration")
+    if truthy(time) and truthy(duration):
+        return f"（{js_str(time)}，{js_str(duration)}）"
+    if truthy(time):
+        return f"（{js_str(time)}）"
+    if truthy(duration):
+        return f"（时长 {js_str(duration)}）"
+    return ""
+
+
 # ---------------------------------------------------------------- summary (`summarize` in ai.ts)
 
 
@@ -307,7 +321,7 @@ def summarize(project: dict[str, Any]) -> str:
     if schedule:
         rendered = []
         for x in schedule:
-            time = f"（{js_str(get(x, 'time'))}）" if truthy(get(x, "time")) else ""
+            time = _schedule_when(x)
             note = f"｜备注：{js_str(get(x, 'note'))}" if truthy(get(x, "note")) else ""
             rendered.append(f"{js_str(get(x, 'name'))}#{js_str(get(x, 'id'))}{time}{note}")
         live.append(f"流程（调整时用 schedulePatch 按 id 或名称定位，只写要改的字段）：{'；'.join(rendered)}")

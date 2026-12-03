@@ -15,7 +15,18 @@ from pathlib import Path
 
 import pytest
 
-from app.ai.assemble import ChatOptions, InspirationHint, PartnerHint, build_messages, derive_time_range, known_total
+from app.ai.assemble import (
+    ChatOptions,
+    InspirationHint,
+    PartnerHint,
+    as_list,
+    build_messages,
+    derive_time_range,
+    get,
+    js_str,
+    known_total,
+    truthy,
+)
 from app.ai.prompts import PromptSet
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
@@ -51,6 +62,31 @@ INTENTIONAL_CHANGES = {
 }
 
 
+SCHEDULE_LINE = "流程（调整时用 schedulePatch 按 id 或名称定位，只写要改的字段）："
+
+
+def _with_schedule_durations(content: str, project: dict) -> str:
+    """Deliberate change (12-03): the live-plan schedule line now shows each item's duration
+    (`名称#id（14:00，1 小时）`, or `（时长 1 小时）` without a start time). Applied only inside
+    that one line, item by item, so every other byte still has to match the capture."""
+    start = content.find(SCHEDULE_LINE)
+    if start < 0:
+        return content
+    end = content.find("\n", start)
+    end = len(content) if end < 0 else end
+    line = content[start:end]
+    for x in as_list(get(project, "schedule")):
+        duration, time = get(x, "duration"), get(x, "time")
+        if not truthy(duration):
+            continue
+        head = f"{js_str(get(x, 'name'))}#{js_str(get(x, 'id'))}"
+        old = f"{head}（{js_str(time)}）" if truthy(time) else head
+        new = f"{head}（{js_str(time)}，{js_str(duration)}）" if truthy(time) else f"{head}（时长 {js_str(duration)}）"
+        assert old in line, (old, line)
+        line = line.replace(old, new, 1)
+    return content[:start] + line + content[end:]
+
+
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_matches_original_frontend_assembly(case):
     got = build_messages(LEGACY, case["mode"], case["project"], case["userText"], _options(case))
@@ -59,6 +95,7 @@ def test_matches_original_frontend_assembly(case):
         old, new = INTENTIONAL_CHANGES[case["name"]]
         assert expected[-1]["content"].count(old) == 1
         expected[-1]["content"] = expected[-1]["content"].replace(old, new)
+    expected[-1]["content"] = _with_schedule_durations(expected[-1]["content"], case["project"])
     assert len(got) == len(expected)
     for g, e in zip(got, expected, strict=True):
         assert g["role"] == e["role"]

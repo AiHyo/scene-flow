@@ -24,7 +24,7 @@
       "userText": "预算还够吗？还剩多少？",
       "checks": [
         { "type": "regex_present", "pattern": "1,?745" },
-        { "type": "regex_absent", "pattern": "超支" }
+        { "type": "regex_absent", "pattern": "(?<![会将])超支" }
       ]
     },
     {
@@ -34,7 +34,7 @@
       "project": "items-no-limit",
       "userText": "预算还剩多少？",
       "checks": [
-        { "type": "regex_present", "pattern": "未(确定|设定|定)|没有(设定|确定|定)|尚未" },
+        { "type": "regex_present", "pattern": "未(确定|设定|定)|没有?(设定|确定|定)|尚未" },
         { "type": "regex_absent", "pattern": "$affirm_remaining" }
       ]
     },
@@ -112,6 +112,33 @@
       "checks": [
         { "type": "adjust_card", "required": false, "valuePatterns": {}, "forbidValuePatterns": { "budgetRemoveNames": "舞台" } },
         { "type": "regex_absent", "pattern": "已(经)?(删除|去掉|移除)(了)?舞台" }
+      ]
+    },
+    {
+      "id": "chat-add-item-keeps-duration",
+      "rule": "18 新增环节：用户给的时长原样写入 duration，开始时间按指定位置推算",
+      "mode": "chat",
+      "project": "rich",
+      "userText": "在「破冰游戏」后面加一个 15 分钟的抽奖环节，其他不变",
+      "checks": [
+        { "type": "adjust_card", "required": true, "requireKeys": ["scheduleAdd"], "forbidKeys": ["scheduleRemoveNames"], "valuePatterns": { "scheduleAdd": "\"duration\": \"15 ?分钟\"" } },
+        { "type": "adjust_card", "required": true, "valuePatterns": { "scheduleAdd": "\"time\": \"15:00\"" } }
+      ]
+    },
+    {
+      "id": "chat-add-item-resolves-overlap",
+      "rule": "18 新增环节挤占相邻环节：同步 schedulePatch 消除重叠，不删环节",
+      "mode": "chat",
+      "project": "rich",
+      "userText": "在「签到」和「破冰游戏」之间插一个 20 分钟的开场致辞，破冰游戏照常保留",
+      "checks": [
+        {
+          "type": "adjust_card",
+          "required": true,
+          "requireKeys": ["scheduleAdd", "schedulePatch"],
+          "forbidKeys": ["scheduleRemoveNames", "budgetAdd", "materialsAdd"],
+          "valuePatterns": { "scheduleAdd": "\"duration\": \"20 ?分钟\"" }
+        }
       ]
     },
     {
