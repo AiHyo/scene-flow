@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend spec index"}
+{"file": ".trellis/spec/frontend/directory-structure.md", "reason": "Where new pure service modules and tests go"}
+{"file": ".trellis/spec/frontend/hook-guidelines.md", "reason": "Refs across hooks, stale closure rules (F5)"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "Lint gate and test conventions"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Single source for facts merge and scene style"}
